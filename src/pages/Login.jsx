@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { useAuthStore } from "../store/authStore";
 import { useUIStore } from "../store/uiStore";
-import { LogIn } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import BrandMark from "../components/BrandMark";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -30,140 +31,87 @@ export default function Login() {
   };
 
   return (
-    <div className="login-page">
-      <div className="login-container">
-        <div className="login-header">
-          <div className="login-logo">ST</div>
-          <h2>StockPOS</h2>
-          <p>Inicia sesión para continuar</p>
+    <main className="login-page">
+      <section className="login-story" aria-label="StockPOS">
+        <div className="login-wordmark">
+          <BrandMark />
+          <span>
+            StockPOS<span className="brand-period">.</span>
+          </span>
         </div>
-
-        <form onSubmit={handleLogin} className="login-form">
-          <div className="form-group">
-            <label>Correo Electrónico</label>
-            <input
-              type="email"
-              className="input"
-              placeholder="admin@tienda.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={loading}
-              autoComplete="email"
-            />
+        <div className="login-intro">
+          <p className="eyebrow">El día a día de tu negocio</p>
+          <h1>
+            Tu tienda.
+            <br />
+            <em>A tu manera.</em>
+          </h1>
+          <p>
+            Ventas, inventario y caja.
+            <br />
+            Un solo lugar para tenerlo todo en orden.
+          </p>
+        </div>
+        <div className="barcode-art" aria-hidden="true">
+          <div className="barcode-lines" />
+          <span>Una nueva forma de llevar tu tienda.</span>
+        </div>
+        <div className="login-story-footer">
+          <span>Hecho para el mostrador.</span>
+          <span>StockPOS</span>
+        </div>
+      </section>
+      <section className="login-panel">
+        <div className="login-container">
+          <div className="login-header">
+            <span className="section-index">01 / Acceso</span>
+            <h2>Bienvenido a tu tienda</h2>
+            <p>Ingresa tus datos para empezar.</p>
           </div>
-
-          <div className="form-group">
-            <label>Contraseña</label>
-            <input
-              type="password"
-              className="input"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+          <form onSubmit={handleLogin} className="login-form">
+            <div className="form-group">
+              <label htmlFor="login-email">Correo electrónico</label>
+              <input
+                id="login-email"
+                type="email"
+                className="input"
+                placeholder="nombre@correo.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={loading}
+                autoComplete="email"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="login-password">Contraseña</label>
+              <input
+                id="login-password"
+                type="password"
+                className="input"
+                placeholder="Tu contraseña"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={loading}
+                autoComplete="current-password"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn btn-primary login-submit"
               disabled={loading}
-              autoComplete="current-password"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{
-              width: "100%",
-              marginTop: "1rem",
-              padding: "1rem",
-              fontSize: "1.1rem",
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: "0.5rem",
-            }}
-            disabled={loading}
-          >
-            {loading ? (
-              "Iniciando..."
-            ) : (
-              <>
-                <LogIn size={20} /> Entrar
-              </>
-            )}
-          </button>
-        </form>
-      </div>
-
-      <style>{`
-        .login-page {
-          min-height: 100vh;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: linear-gradient(135deg, var(--color-bg-main) 0%, #eef2ff 100%);
-          padding: 1rem;
-        }
-        
-        [data-theme="dark"] .login-page {
-          background: linear-gradient(135deg, var(--color-bg-main) 0%, #1e1e2d 100%);
-        }
-
-        .login-container {
-          background: var(--color-bg-card);
-          padding: 2.5rem;
-          border-radius: var(--radius-xl);
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
-          width: 100%;
-          max-width: 400px;
-          border: 1px solid var(--color-border);
-        }
-
-        .login-header {
-          text-align: center;
-          margin-bottom: 2rem;
-        }
-
-        .login-logo {
-          width: 60px;
-          height: 60px;
-          border-radius: var(--radius-lg);
-          background-color: var(--color-primary);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
-          font-weight: 800;
-          font-size: 1.5rem;
-          margin: 0 auto 1rem;
-          box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3);
-        }
-
-        .login-header h2 {
-          margin: 0 0 0.5rem;
-          color: var(--color-text-main);
-          font-size: 1.8rem;
-        }
-
-        .login-header p {
-          margin: 0;
-          color: var(--color-text-muted);
-        }
-
-        .login-form {
-          display: flex;
-          flex-direction: column;
-          gap: 1.25rem;
-        }
-
-        .form-group {
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-        }
-
-        .form-group label {
-          font-size: 0.9rem;
-          font-weight: 600;
-          color: var(--color-text-main);
-        }
-      `}</style>
-    </div>
+            >
+              {loading ? "Iniciando…" : "Entrar"}
+              <ArrowUpRight size={19} aria-hidden="true" />
+            </button>
+          </form>
+          <p className="login-help">
+            ¿Necesitas acceso? Contacta al administrador de tu tienda.
+          </p>
+        </div>
+        <span className="login-signature">Menos pendientes. Más tienda.</span>
+      </section>
+    </main>
   );
 }

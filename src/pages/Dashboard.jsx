@@ -65,11 +65,13 @@ export default function Dashboard() {
   }, [reload]);
   const low = inventory.products.filter((p) => p.stock <= (p.min_stock ?? 10));
   return (
-    <div className="page">
+    <div className="page dashboard-page">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">ASÍ VA TU NEGOCIO</p>
-          <h1>Un vistazo a tu día.</h1>
+          <p className="eyebrow">Tu negocio / Resumen</p>
+          <h1>
+            El día en números<span className="heading-dot">.</span>
+          </h1>
           <p>
             {new Date().toLocaleDateString("es-EC", {
               timeZone: "America/Guayaquil",
@@ -87,35 +89,45 @@ export default function Dashboard() {
           <button onClick={() => setReload((v) => v + 1)}>Reintentar</button>
         </p>
       )}
-      <div className="stat-grid">
-        {[
-          ["Ventas de hoy", summary?.count],
-          ["Ingresos de hoy", summary ? money(summary.total) : null],
-          [
-            "Productos activos",
-            inventory.loading ? "…" : inventory.products.length,
-          ],
-          ["Necesitan reposición", inventory.loading ? "…" : low.length],
-        ].map(([label, value]) => (
-          <section className="surface stat-card" key={label}>
-            <span>{label}</span>
-            <strong>{value ?? "—"}</strong>
-          </section>
-        ))}
-      </div>
-      <div className="stat-grid period-stats">
-        <section className="surface stat-card">
-          <span>Ingresos de la semana</span>
-          <strong>{periods ? money(periods.week) : "—"}</strong>
-        </section>
-        <section className="surface stat-card">
-          <span>Ingresos del mes</span>
-          <strong>{periods ? money(periods.month) : "—"}</strong>
-        </section>
-      </div>
+      <section className="day-overview" aria-label="Resumen de ingresos">
+        <div className="day-income">
+          <span className="section-index">Ingresos de hoy</span>
+          <strong>{summary ? money(summary.total) : "—"}</strong>
+          <span>
+            {summary
+              ? `${summary.count} ${Number(summary.count) === 1 ? "venta registrada" : "ventas registradas"}`
+              : "Cargando ventas…"}
+          </span>
+        </div>
+        <div className="period-stats">
+          <div>
+            <span>Esta semana</span>
+            <strong>{periods ? money(periods.week) : "—"}</strong>
+          </div>
+          <div>
+            <span>Este mes</span>
+            <strong>{periods ? money(periods.month) : "—"}</strong>
+          </div>
+        </div>
+        <div className="inventory-stats">
+          <div>
+            <strong>
+              {inventory.loading ? "—" : inventory.products.length}
+            </strong>
+            <span>Productos activos</span>
+          </div>
+          <div>
+            <strong>{inventory.loading ? "—" : low.length}</strong>
+            <span>Por reponer</span>
+          </div>
+        </div>
+      </section>
       <div className="overview-grid">
         <section className="surface">
-          <h2>Atiende lo importante</h2>
+          <div className="section-heading">
+            <span className="section-index">01</span>
+            <h2>Por reponer</h2>
+          </div>
           <p className="muted">
             Productos que alcanzaron su mínimo de existencias.
           </p>
@@ -141,7 +153,10 @@ export default function Dashboard() {
           </Link>
         </section>
         <section className="surface">
-          <h2>Cómo te pagaron</h2>
+          <div className="section-heading">
+            <span className="section-index">02</span>
+            <h2>Formas de pago</h2>
+          </div>
           {[
             ["Efectivo", "cash"],
             ["Tarjeta", "card"],
@@ -162,7 +177,10 @@ export default function Dashboard() {
         </section>
       </div>
       <section className="surface">
-        <h2>Los más vendidos del mes</h2>
+        <div className="section-heading">
+          <span className="section-index">03</span>
+          <h2>Los más vendidos del mes</h2>
+        </div>
         {top.length ? (
           top.map((p) => (
             <div key={p.product_id} className="list-row">

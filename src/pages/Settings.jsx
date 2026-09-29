@@ -61,7 +61,7 @@ export default function Settings() {
     <div className="page narrow">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">IDENTIDAD DEL NEGOCIO</p>
+          <p className="eyebrow">Tu negocio / Configuración</p>
           <h1>Mi tienda</h1>
           <p>Estos datos aparecen en los comprobantes.</p>
         </div>

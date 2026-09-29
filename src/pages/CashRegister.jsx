@@ -31,8 +31,8 @@ export default function CashRegister() {
     <div className="page narrow">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">CONTROL DEL TURNO</p>
-          <h1>Tu caja, en orden.</h1>
+          <p className="eyebrow">Mostrador / Turno</p>
+          <h1>Control de caja</h1>
           <p>
             Registra el efectivo inicial y verifica el cierre de tu jornada.
           </p>

@@ -66,14 +66,11 @@ export default function Inventory() {
   return (
     <div className="page flex flex-col">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 xl:mb-8 animate-entry">
+      <div className="page-heading inventory-heading">
         <div>
-          <h1 className="text-xl xl:text-4xl font-extrabold tracking-tight text-[var(--color-text-main)]">
-            Inventario
-          </h1>
-          <p className="text-[var(--color-text-muted)] text-xs xl:text-base mt-0.5">
-            Administra tus productos y categorías
-          </p>
+          <p className="eyebrow">Tu negocio / Productos</p>
+          <h1>Inventario</h1>
+          <p>Administra tus productos y categorías</p>
         </div>
         <div className="flex gap-2 xl:gap-3 flex-wrap">
           <button
@@ -158,7 +155,7 @@ export default function Inventory() {
         className="mb-3 xl:mb-6 animate-entry"
         style={{ animationDelay: "50ms" }}
       >
-        <div className="flex items-center bg-[var(--color-bg-card)] rounded-xl px-3 xl:px-6 py-2 xl:py-3 border border-[var(--color-border)] focus-within:ring-1 focus-within:ring-[var(--color-text-main)] focus-within:border-[var(--color-text-main)] transition-all">
+        <div className="flex items-center bg-[var(--color-bg-card)] rounded-[12px] px-3 xl:px-6 py-2 xl:py-3 border border-[var(--color-border)] focus-within:ring-1 focus-within:ring-[var(--color-text-main)] focus-within:border-[var(--color-text-main)] transition-all">
           <Search
             size={18}
             className="text-[var(--color-text-muted)] mr-2 xl:mr-4 xl:w-6 xl:h-6"
@@ -166,7 +163,8 @@ export default function Inventory() {
           <input
             type="text"
             className="w-full bg-transparent outline-none text-[var(--color-text-main)] placeholder-[var(--color-text-muted)] text-sm xl:text-lg font-medium"
-            placeholder="Buscar por nombre o código..."
+            aria-label="Buscar productos en inventario"
+            placeholder="Buscar por nombre o código…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -180,7 +178,7 @@ export default function Inventory() {
       )}
       {/* Tabla de productos - Desktop */}
       <div
-        className="flex-1 bg-[var(--color-bg-card)] rounded-xl border border-[var(--color-border)] overflow-hidden flex-col hidden xl:flex animate-entry"
+        className="flex-1 bg-[var(--color-bg-card)] rounded-[12px] border border-[var(--color-border)] overflow-hidden flex-col hidden xl:flex animate-entry"
         style={{ animationDelay: "100ms" }}
       >
         <div className="table-responsive flex-1 overflow-y-auto">
@@ -351,7 +349,7 @@ export default function Inventory() {
             return (
               <div
                 key={product.id}
-                className="bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-xl p-3"
+                className="bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-[12px] p-3"
               >
                 <div className="flex justify-between items-start mb-1.5">
                   <div className="flex-1 min-w-0">
@@ -373,14 +371,16 @@ export default function Inventory() {
                   </div>
                   <div className="flex gap-1.5 shrink-0 ml-2">
                     <button
-                      className="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-border)] rounded-lg transition-all"
+                      className="icon-button text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-border)] rounded-lg transition-all"
                       onClick={() => setEditingProduct(product)}
+                      aria-label={`Editar ${product.name}`}
                     >
                       <Edit size={14} />
                     </button>
                     <button
-                      className="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-red-text)] hover:bg-[var(--color-red-bg)] rounded-lg transition-all"
+                      className="icon-button text-[var(--color-text-muted)] hover:text-[var(--color-red-text)] hover:bg-[var(--color-red-bg)] rounded-lg transition-all"
                       onClick={() => setDeletingProduct(product)}
+                      aria-label={`Archivar ${product.name}`}
                     >
                       <Trash2 size={14} />
                     </button>

@@ -110,7 +110,7 @@ for (const viewport of [
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/pos");
     await expect(
-      page.getByRole("heading", { name: "Una venta, sin complicaciones." }),
+      page.getByRole("heading", { name: "Punto de venta." }),
     ).toBeVisible();
     await page.getByLabel("Nombre o código del producto").fill("12345678");
     await page.getByRole("button", { name: "Buscar", exact: true }).click();
@@ -149,7 +149,7 @@ test("navegación, inventario, movimientos e historial", async ({ page }) => {
   await setup(page);
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Un vistazo a tu día." }),
+    page.getByRole("heading", { name: "El día en números." }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Inventario", exact: true }).click();
   await expect(
@@ -199,3 +199,60 @@ test("venta rechazada conserva el carrito y permite corregir", async ({
     page.getByRole("button", { name: "Sumar Arroz del campo" }),
   ).toBeEnabled();
 });
+
+for (const width of [320, 768, 1440]) {
+  test(`pantallas sin desbordamiento a ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await setup(page);
+    for (const [path, title] of [
+      ["/pos", "Punto de venta."],
+      ["/", "El día en números."],
+      ["/inventory", "Inventario"],
+      ["/history", "Historial de ventas"],
+      ["/cash", "Control de caja"],
+      ["/settings", "Mi tienda"],
+    ]) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("heading", { name: title, exact: true }),
+      ).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(
+        6,
+      );
+      await page.screenshot({
+        path: `test-results/pantalla-${path.replaceAll("/", "") || "resumen"}-${width}.png`,
+        fullPage: true,
+      });
+    }
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`acceso desde ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/pos");
+    await expect(
+      page.getByRole("heading", { name: "Bienvenido a tu tienda" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Correo electrónico")).toBeVisible();
+    await expect(
+      page.getByLabel("Contraseña", { exact: true }),
+    ).toHaveAttribute("type", "password");
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: `test-results/acceso-${width}.png`,
+      fullPage: true,
+    });
+  });
+}

@@ -7,7 +7,8 @@ import {
   Minus,
   Trash2,
   Pause,
-  ShoppingBag,
+  ArrowUpRight,
+  ReceiptText,
 } from "lucide-react";
 import { useSalesStore } from "../store/salesStore";
 import { useCashRegisterStore } from "../store/cashRegisterStore";
@@ -85,11 +86,16 @@ export default function POS() {
     <div className="page pos-page">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">MOSTRADOR</p>
-          <h1>Una venta, sin complicaciones.</h1>
-          <p>Escanea, revisa y cobra.</p>
+          <p className="eyebrow">Mostrador / Ventas</p>
+          <h1>
+            Punto de venta<span className="heading-dot">.</span>
+          </h1>
+          <p>Todo listo para tu próximo cliente.</p>
         </div>
-        <Link className="status-pill" to="/cash">
+        <Link
+          className={`status-pill ${register.currentRegister ? "is-open" : ""}`}
+          to="/cash"
+        >
           {register.currentRegister ? "Caja abierta" : "Abrir caja"}
         </Link>
       </header>
@@ -107,17 +113,23 @@ export default function POS() {
       )}
       <div className="pos-grid">
         <section className="surface catalog-panel">
-          <h2>Agregar productos</h2>
+          <div className="section-heading">
+            <span className="section-index">01</span>
+            <h2>Agregar productos</h2>
+          </div>
           <button
             className="scan-action"
             disabled={locked}
             onClick={() => setScanner(true)}
           >
-            <ScanBarcode size={32} />
-            <span>
-              Escanear con la cámara
-              <small>Usa el código de barras del producto</small>
+            <span className="scan-target">
+              <ScanBarcode size={38} strokeWidth={1.4} aria-hidden="true" />
             </span>
+            <span className="scan-copy">
+              Escanear con la cámara
+              <small>Apunta al código de barras del producto</small>
+            </span>
+            <ArrowUpRight size={20} className="scan-arrow" aria-hidden="true" />
           </button>
           <form
             className="search-form"
@@ -175,11 +187,24 @@ export default function POS() {
             <div
               className={`empty-state catalog-empty ${sales.cart.length ? "has-cart" : ""}`}
             >
-              <ShoppingBag size={36} />
-              <h3>Todo listo para atender</h3>
+              <div className="catalog-guide" aria-hidden="true">
+                <span>
+                  01
+                  <i />
+                </span>
+                <span>
+                  02
+                  <i />
+                </span>
+                <span>
+                  03
+                  <i />
+                </span>
+              </div>
+              <h3>Escanea. Revisa. Cobra.</h3>
               <p>
-                Escanea un producto o búscalo por nombre. Puedes usar también un
-                lector de códigos.
+                Agrega productos para empezar la venta. También puedes conectar
+                un lector de códigos.
               </p>
             </div>
           )}
@@ -202,6 +227,7 @@ export default function POS() {
         <section className="surface basket">
           <header>
             <h2>
+              <ReceiptText size={18} strokeWidth={1.6} aria-hidden="true" />{" "}
               Venta actual{" "}
               <span className="count-badge">{sales.getCartItemsCount()}</span>
             </h2>
@@ -256,9 +282,11 @@ export default function POS() {
                 </article>
               ))
             ) : (
-              <p className="empty-state">
-                Los productos de tu compra aparecerán aquí.
-              </p>
+              <div className="empty-state basket-empty">
+                <ReceiptText size={32} strokeWidth={1.2} aria-hidden="true" />
+                <h3>Una nueva venta</h3>
+                <p>Los productos que agregues aparecerán aquí.</p>
+              </div>
             )}
           </div>
           <footer>

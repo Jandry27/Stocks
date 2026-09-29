@@ -67,7 +67,7 @@ export default function SalesHistory() {
     <div className="page">
       <header className="page-heading">
         <div>
-          <p className="eyebrow">CADA VENTA CUENTA</p>
+          <p className="eyebrow">Tu negocio / Registro</p>
           <h1>Historial de ventas</h1>
           <p>Consulta el detalle y vuelve a imprimir un comprobante.</p>
         </div>

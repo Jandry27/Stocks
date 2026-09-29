@@ -27,6 +27,7 @@ const SettingsPage = lazy(() => import("./pages/Settings"));
 const CashRegister = lazy(() => import("./pages/CashRegister"));
 import Login from "./pages/Login";
 import Toast from "./components/Toast";
+import BrandMark from "./components/BrandMark";
 const links = [
   ["/pos", "Vender", ScanBarcode, false],
   ["/cash", "Caja", Wallet, false],
@@ -108,27 +109,25 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="app-shell">
-        <aside className="app-sidebar">
+        <a className="skip-link" href="#contenido">
+          Ir al contenido
+        </a>
+        <header className="app-header">
           <div className="brand">
             <span className="brand-symbol">
               {auth.storeSettings?.store_logo ? (
                 <img
                   src={auth.storeSettings.store_logo}
                   alt=""
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    borderRadius: 13,
-                  }}
+                  className="store-logo"
                 />
               ) : (
-                "S"
+                <BrandMark />
               )}
             </span>
             <div>
               <strong>{auth.storeSettings?.store_name || "StockPOS"}</strong>
-              <small>Tu tienda, bajo control</small>
+              <small>StockPOS / Mostrador</small>
             </div>
           </div>
           <nav aria-label="Navegación principal">
@@ -136,17 +135,22 @@ export default function App() {
               .filter((link) => !link[3] || manager)
               .map(([path, label, Icon]) => (
                 <NavLink key={path} to={path} end>
-                  <Icon size={20} />
+                  <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
                   <span>{label}</span>
                 </NavLink>
               ))}
           </nav>
-          <button className="logout" onClick={logout}>
+          <button
+            className="logout"
+            onClick={logout}
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+          >
             <LogOut size={18} />
-            Cerrar sesión
+            <span>Salir</span>
           </button>
-        </aside>
-        <main className="app-main">
+        </header>
+        <main className="app-main" id="contenido" tabIndex={-1}>
           {!online && (
             <div className="offline-banner" role="alert">
               Sin conexión. Las ventas necesitan confirmación del servidor; no
