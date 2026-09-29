@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* Minimalist-UI / Apple-Design Color Palette */
+    --color-bg-main: #FFFFFF;
+    --color-bg-alt: #F7F6F3;
+    --color-bg-card: #FFFFFF;
+    
+    --color-text-main: #111111;
+    --color-text-muted: #787774;
+    
+    --color-border: #EAEAEA;
+    
+    /* Pastels for status / badges */
+    --color-red-bg: #FDEBEC;
+    --color-red-text: #9F2F2D;
+    
+    --color-blue-bg: #E1F3FE;
+    --color-blue-text: #1F6C9F;
+    
+    --color-green-bg: #EDF3EC;
+    --color-green-text: #346538;
+    
+    --color-yellow-bg: #FBF3DB;
+    --color-yellow-text: #956400;
+
+    --color-primary: #111111;
+    --color-primary-hover: #333333;
+
+    /* Shadows: diffuse and barely visible */
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06);
+
+    /* Apple-style Springs (approximate CSS equivalents for hover/active) */
+    --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    
+    /* Structural radii */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+
+  body {
+    background-color: var(--color-bg-alt);
+    color: var(--color-text-main);
+    font-family: 'SF Pro Display', 'Geist Sans', 'Helvetica Neue', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* Scroll Entry Animation */
+@keyframes scrollEntry {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.animate-entry {
+  animation: scrollEntry 0.6s var(--ease-spring) forwards;
+}
+
+/* Base button responsiveness - gives instant tactile feedback */
+button {
+  transition: transform 160ms var(--ease-spring), filter 200ms ease, background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Modal bases (Apple style backdrop blur) */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 1rem;
+  animation: fadeIn 0.3s var(--ease-spring);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-content {
+  background: var(--color-bg-card);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  width: 100%;
+  max-width: 500px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  animation: scrollEntry 0.4s var(--ease-spring);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  background: var(--color-bg-card);
+  z-index: 10;
+}
+.modal-body {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.modal-footer {
+  padding: 1.25rem 1.5rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  position: sticky;
+  bottom: 0;
+  background: var(--color-bg-card);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.form-group label {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--color-text-main);
+}
+
+.input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 0.95rem;
+  background: var(--color-bg-main);
+  color: var(--color-text-main);
+  outline: none;
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+.input:focus {
+  border-color: var(--color-text-main);
+  box-shadow: 0 0 0 1px var(--color-text-main);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1.25rem;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  border: none;
+  transition: transform 160ms var(--ease-spring), background-color 200ms ease, color 200ms ease, opacity 200ms ease;
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn-primary { background-color: var(--color-primary); color: white; }
+.btn-primary:hover { background-color: var(--color-primary-hover); }
+
+.btn-secondary { background-color: var(--color-bg-alt); color: var(--color-text-main); border: 1px solid var(--color-border); }
+.btn-secondary:hover { background-color: var(--color-border); }
+
+.btn-danger { background-color: var(--color-red-bg); color: var(--color-red-text); border: 1px solid var(--color-border); }
+.btn-outline { background-color: transparent; border: 1px solid var(--color-border); color: var(--color-text-muted); }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-section, .print-section * {
+    visibility: visible;
+  }
+  .print-section {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}
