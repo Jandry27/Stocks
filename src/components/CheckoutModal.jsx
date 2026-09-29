@@ -2,7 +2,13 @@ import { useRef, useState } from "react";
 import { Printer, CheckCircle2 } from "lucide-react";
 import Modal from "./Modal";
 import Receipt from "./Receipt";
-import { money, cents, parseAmount } from "../lib/domain";
+import {
+  money,
+  cents,
+  parseAmount,
+  paymentParts,
+  PAYMENT_LABELS,
+} from "../lib/domain";
 import { useAuthStore } from "../store/authStore";
 import TransferFields from "./TransferFields";
 import { uploadReceipt, discardReceipt } from "../lib/transferReceipts";
@@ -15,7 +21,9 @@ export default function CheckoutModal({
   pending,
 }) {
   const [method, setMethod] = useState(
-    pending?.args.p_payment_method || "cash",
+    pending?.rpc === "complete_sale_mixed"
+      ? "mixed"
+      : pending?.args.p_payment_method || "cash",
   );
   const [received, setReceived] = useState(
     pending?.args.p_amount_received ?? "",
@@ -31,9 +39,40 @@ export default function CheckoutModal({
   );
   const [uploading, setUploading] = useState(false);
   const submitting = useRef(false);
+  const [split, setSplit] = useState(() =>
+    Object.fromEntries(
+      ["cash", "card", "transfer"].map((method) => [
+        method,
+        String(
+          pending?.args.p_payments?.find((p) => p.method === method)?.amount ||
+            "",
+        ),
+      ]),
+    ),
+  );
+  let parts = [],
+    splitError = "";
+  if (method === "mixed") {
+    try {
+      parts = paymentParts(split, total);
+    } catch (e) {
+      splitError = e.message;
+    }
+  }
+  const cashPart =
+    method === "cash"
+      ? total
+      : method === "mixed"
+        ? parseAmount(split.cash) || 0
+        : 0;
+  const hasTransfer =
+    method === "transfer" ||
+    (method === "mixed" && (parseAmount(split.transfer) || 0) > 0);
   const amount = parseAmount(received);
   const valid =
-    method !== "cash" || (amount !== null && cents(amount) >= cents(total));
+    !splitError &&
+    ((method !== "cash" && cashPart === 0) ||
+      (amount !== null && cents(amount) >= cents(cashPart)));
   const busy = processing || uploading;
   function chooseFile(next) {
     if (uploadedPath) void discardReceipt(uploadedPath);
@@ -52,18 +91,19 @@ export default function CheckoutModal({
     setError("");
     try {
       let path = uploadedPath;
-      if (!pending && method === "transfer" && file && !path) {
+      if (!pending && hasTransfer && file && !path) {
         setUploading(true);
         path = await uploadReceipt(file, userId);
         setUploadedPath(path);
       }
       const result = await onConfirm(method, received, {
-        reference,
-        receiptPath: path,
+        reference: hasTransfer ? reference : "",
+        receiptPath: hasTransfer ? path : null,
+        payments: parts,
       });
       if (result.success) {
         setSale(result.sale);
-        if (method !== "transfer" && path) void discardReceipt(path);
+        if (!hasTransfer && path) void discardReceipt(path);
       } else setError(result.error);
     } catch (error) {
       setError(error.message);
@@ -122,6 +162,7 @@ export default function CheckoutModal({
                 ["cash", "Efectivo"],
                 ["card", "Tarjeta"],
                 ["transfer", "Transferencia"],
+                ["mixed", "Mixto"],
               ].map(([id, label]) => (
                 <button
                   type="button"
@@ -134,7 +175,27 @@ export default function CheckoutModal({
                 </button>
               ))}
             </div>
-            {method === "cash" && (
+            {method === "mixed" && (
+              <div className="split-fields">
+                <p>Distribuye {money(total)} entre las formas de pago.</p>
+                {["cash", "card", "transfer"].map((key) => (
+                  <label className="field" key={key}>
+                    Parte en {PAYMENT_LABELS[key].toLowerCase()}
+                    <input
+                      className="input"
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={split[key]}
+                      onChange={(e) =>
+                        setSplit({ ...split, [key]: e.target.value })
+                      }
+                    />
+                  </label>
+                ))}
+                {splitError && <p className="muted">{splitError}</p>}
+              </div>
+            )}
+            {(method === "cash" || cashPart > 0) && (
               <label className="field">
                 Efectivo recibido
                 <input
@@ -149,9 +210,9 @@ export default function CheckoutModal({
                   required
                 />
                 <small>Puedes escribir coma o punto: 1,50 o 1.50.</small>
-                {amount !== null && !valid && (
+                {amount !== null && amount < cashPart && (
                   <small className="amount-shortfall">
-                    Faltan {money((cents(total) - cents(amount)) / 100)} para
+                    Faltan {money((cents(cashPart) - cents(amount)) / 100)} para
                     completar el pago.
                   </small>
                 )}
@@ -159,22 +220,24 @@ export default function CheckoutModal({
                   Cambio:{" "}
                   {money(
                     valid && amount !== null
-                      ? (cents(amount) - cents(total)) / 100
+                      ? (cents(amount) - cents(cashPart)) / 100
                       : 0,
                   )}
                 </span>
               </label>
             )}
-            {method === "cash" && (
+            {(method === "cash" || cashPart > 0) && (
               <button
                 type="button"
                 className="btn btn-outline exact-amount"
-                onClick={() => setReceived(total.toFixed(2).replace(".", ","))}
+                onClick={() =>
+                  setReceived(cashPart.toFixed(2).replace(".", ","))
+                }
               >
                 Importe exacto
               </button>
             )}
-            {method === "transfer" && (
+            {hasTransfer && (
               <TransferFields
                 reference={reference}
                 onReference={setReference}

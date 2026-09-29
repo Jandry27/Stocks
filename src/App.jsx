@@ -14,6 +14,8 @@ import {
   Settings,
   LogOut,
   Wallet,
+  ShoppingBasket,
+  UserRound,
 } from "lucide-react";
 import { useAuthStore } from "./store/authStore";
 import { useSalesStore } from "./store/salesStore";
@@ -24,6 +26,8 @@ const Inventory = lazy(() => import("./pages/Inventory"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const SalesHistory = lazy(() => import("./pages/SalesHistory"));
 const SettingsPage = lazy(() => import("./pages/Settings"));
+const Purchases = lazy(() => import("./pages/Purchases"));
+const Account = lazy(() => import("./pages/Account"));
 const CashRegister = lazy(() => import("./pages/CashRegister"));
 import Login from "./pages/Login";
 import Toast from "./components/Toast";
@@ -33,6 +37,7 @@ const links = [
   ["/cash", "Caja", Wallet, false],
   ["/", "Resumen", LayoutDashboard, true],
   ["/inventory", "Inventario", Package, true],
+  ["/purchases", "Compras", ShoppingBasket, true],
   ["/history", "Ventas", History, false],
   ["/settings", "Mi tienda", Settings, true],
 ];
@@ -140,6 +145,10 @@ export default function App() {
                 </NavLink>
               ))}
           </nav>
+          <NavLink className="logout" to="/account" aria-label="Mi cuenta">
+            <UserRound size={18} />
+            <span>Mi cuenta</span>
+          </NavLink>
           <button
             className="logout"
             onClick={logout}
@@ -180,6 +189,15 @@ export default function App() {
                 element={
                   <Manager>
                     <Inventory />
+                  </Manager>
+                }
+              />
+              <Route path="/account" element={<Account />} />
+              <Route
+                path="/purchases"
+                element={
+                  <Manager>
+                    <Purchases />
                   </Manager>
                 }
               />

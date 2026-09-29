@@ -1,50 +1,31 @@
 # Entrega de desarrollo · 29 de septiembre de 2026
 
-Alcance: una tienda por instalación. Rama `desarrollo/tienda-unica`. Base inicial preservada en el commit `6d29f6d`.
+Alcance: una tienda por instalación. Rama `desarrollo/tienda-unica`. Se conserva el diseño aprobado y el cobro con coma o punto decimal. No se contrató dominio ni se publicó el frontend en un hosting.
 
-## Cambios
+## Los cuatro bloques
 
-- Ventas atómicas con validación de precio, existencias, caja y usuario en PostgreSQL.
-- Identidad persistente por intento para reintentar ventas sin duplicarlas.
-- Apertura y cierre de caja; cálculo de efectivo esperado en el servidor.
-- Entradas y salidas atómicas de inventario, historial de movimientos y archivo de productos.
-- Edición y eliminación de categorías implementadas; existencias fuera de la edición directa de productos.
-- Roles aplicados en interfaz y base de datos; limpieza de estados al cambiar de sesión.
-- Altas nuevas deshabilitadas hasta su autorización administrativa.
-- Escaneo continuo con protección de repetición del mismo código y escaneo para recibir mercadería.
-- Selección explícita de coincidencias al buscar por nombre.
-- Comprobantes imprimibles con detalle y recuperación desde historial.
-- Resumen diario, semanal y mensual; productos más vendidos agrupados en el servidor.
-- Interfaz móvil, cobro fijo visible, carga diferida de pantallas y mensajes de error accionables.
+1. **Caja completa:** ingresos adicionales, gastos y retiros con motivo; pagos mixtos; explicación del saldo esperado; historial de cierres, diferencias y reembolsos. Los movimientos administrativos no pueden dejar la caja en negativo.
+2. **Correcciones controladas:** devoluciones parciales y anulaciones completas desde Ventas. Original conservado, motivo y responsable, límites de cantidad y reembolso, reposición opcional de productos vendibles. Administrador y caja propia abierta obligatorios. Los reembolsos bancarios se hacen fuera del sistema y se registran aquí.
+3. **Compras y costos:** proveedores, recepción por producto, costo unitario, referencias sin duplicados por proveedor e historial. Pagar desde caja genera gasto atómico. Costo promedio ponderado, asignación inicial/corrección auditada y margen bruto estimado. Los reintentos de costos tampoco sobrescriben cambios posteriores.
+4. **Instalación sencilla:** datos/logo, guía inicial, plantilla CSV, importación Excel/CSV con vista previa y validación (500 productos, 2 MB, sin sobrescribir códigos), alta/activación/desactivación de cajeros y cambio de contraseña propia. El alta se audita y solo un administrador puede completarla.
 
-## Base de datos
+## Backend
 
-Migraciones 202609290001 y 202609290002 aplicadas al proyecto Tiendas (`rkzsbietbaldwweygbvb`). Se conservaron los 31 productos, 11 ventas y 2 perfiles existentes. Se eliminaron permisos de acceso anónimo de las tablas funcionales de Stocks. SuColor no fue modificado.
+Migraciones 202609290001 a 202609290006 aplicadas a Tiendas (`rkzsbietbaldwweygbvb`). Función `manage-cashiers` desplegada y validada con sesión y rol en el servidor. La clave administrativa permanece únicamente en Supabase. El primer propietario sigue requiriendo configuración inicial de infraestructura; la administración cotidiana de cajeros se hace en la aplicación.
 
-## Evidencia
+Las pruebas SQL ejecutadas en Tiendas estuvieron contenidas en transacciones revertidas. Se conservaron los registros del negocio. Las cuentas temporales de la prueba de altas fueron eliminadas al finalizar. SuColor no fue modificado.
 
-- 12 pruebas de negocio en Node aprobadas.
-- 4 pruebas de navegador Chrome aprobadas; tamaños 1440 px y 390 px. El backend de estas pruebas está simulado.
-- Pruebas SQL locales aprobadas: idempotencia, saldo, atomicidad y permisos de cajero/anónimo.
-- Concurrencia real en PostgreSQL local: dos cajas compiten por una unidad; solo una venta aprobada.
-- Prueba de venta y reintento en Tiendas, dentro de una transacción revertida: aprobada.
-- Lint sin advertencias y compilación de producción verificados.
-- npm audit sin vulnerabilidades tras retirar la herramienta de prueba obsoleta.
+## Verificación
 
-## Antes de atender clientes reales
+- 21 pruebas de negocio aprobadas: importes, inventario, reintentos, pago mixto y normalización de importaciones.
+- 19 pruebas de navegador aprobadas: ventas, transferencias privadas, navegación móvil y escritorio; gasto y costo pendientes recuperados tras recargar; compra; importación de un Excel real; devolución parcial; alta de cajero y cambio de contraseña. Backend simulado para estas pruebas.
+- SQL real: saldo/cierre, reparto mixto, reembolsos limitados, no doble reposición, anulación, compra con gasto atómico, promedio ponderado, importación integral y restricciones por rol.
+- Alta real: acceso anónimo rechazado, alta/reintento sin duplicado, sesión de cajero, bloqueo de administración, desactivación, auditoría única y protección de administradores.
+- Compilación, formato y análisis estático aprobados; auditoría completa de dependencias sin vulnerabilidades reportadas.
+- Túnel HTTPS comprobado: entrega la compilación actual y sus archivos.
 
-Validar cámara en iPhone y Android, lector e impresora del cliente, sesión real de cada rol y recuperación de respaldos. Esta entrega no incluye publicación en un hosting, facturación electrónica, ventas por peso, reembolsos financieros, gastos/retiros de caja ni operación offline. La devolución física de existencias no modifica la venta ni devuelve dinero.
+## Límites del piloto
 
-La vista previa depende de este Mac encendido. Para replicar a otro cliente, utilizar un proyecto Supabase independiente y seguir README.md.
+El margen es bruto estimado: excluye costos desconocidos, gastos generales y pérdidas por devoluciones sin reposición. Los costos anteriores no se reconstruyen. Las compras registran mercadería recibida y pagos externos o de caja; no llevan cuentas por pagar. No hay facturación electrónica, ventas por peso, inventario por lotes ni ventas sin conexión.
 
-
-## Actualización: cobros decimales y transferencias
-
-- Efectivo y apertura/cierre de caja aceptan coma o punto decimal. Se rechazan importes ambiguos, separadores de miles y más de dos decimales. El cobro ofrece importe exacto y muestra cuánto falta cuando el efectivo es insuficiente.
-- Al cobrar una transferencia se puede introducir una referencia y adjuntar JPG, PNG, WebP o PDF de hasta 5 MB. Ambos son opcionales. También se puede añadir el archivo desde el detalle de una venta anterior.
-- El archivo se sube antes de enviar el cobro. La venta y su asociación se confirman en la misma transacción. Los reintentos conservan la referencia, la ruta y la identidad del intento.
-- El historial permite elegir fecha, filtrar por efectivo/tarjeta/transferencia y consultar los totales del día. El filtro se aplica en el servidor antes de paginar.
-- El bucket `transfer-receipts` es privado. Se generan enlaces de lectura de cinco minutos. Los archivos confirmados no pueden sustituirse ni borrarse desde el cliente; la referencia registrada tampoco puede reemplazarse. Adjuntar un comprobante no confirma el ingreso bancario.
-- Migración `202609290003_comprobantes_transferencia.sql` aplicada en Tiendas. No modifica importes ni existencias de ventas anteriores.
-
-Verificación: 16 pruebas de negocio y 12 de navegador aprobadas. Las pruebas del navegador simulan Supabase; incluyen coma decimal, carga fallida, reintento, adjunto posterior y filtros. Se verificaron atomicidad y permisos con `tests/transfer-database.sql` dentro de una transacción revertida. Además, una prueba real de Storage comprobó carga, descarga autorizada, rechazo de acceso público, formato y carpeta ajena. El usuario y archivo temporales se eliminaron. Falta la comprobación física del teclado en el iPhone del usuario.
+La vista previa depende de este Mac encendido. Falta validar en los equipos reales del cliente la cámara, lector e impresora, además de probar recuperación de respaldos y realizar capacitación. Para otra tienda, usar su propio Supabase y seguir README.md.

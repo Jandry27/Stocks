@@ -224,7 +224,43 @@ test("historial aplica el método de pago antes de paginar", async () => {
   );
   await store.getState().fetchSalesByDate("2026-09-29", 1, "transfer");
   assert.deepEqual(filters, [
-    ["payment_method", "transfer"],
+    ["sale_payments.method", "transfer"],
     ["range", 50, 99],
   ]);
+});
+
+test("pago mixto solo envía repartos exactos y conserva efectivo recibido", async () => {
+  const t = setup();
+  t.store.getState().addToCart({ ...product, price: 2 });
+  assert.ok(
+    (
+      await t.store.getState().completeSale("mixed", "5", {
+        payments: [
+          { method: "cash", amount: 1 },
+          { method: "transfer", amount: 2 },
+        ],
+      })
+    ).error,
+  );
+  assert.equal(t.calls.length, 0);
+  assert.ok(
+    (
+      await t.store.getState().completeSale("mixed", "5", {
+        payments: [
+          { method: "cash", amount: 1 },
+          { method: "transfer", amount: 1 },
+        ],
+        reference: "MIX",
+      })
+    ).success,
+  );
+  assert.equal(t.calls[0].name, "complete_sale_mixed");
+  assert.equal(t.calls[0].args.p_amount_received, 5);
+  assert.equal(t.calls[0].args.p_reference, "MIX");
+});
+test("venta gratuita en efectivo conserva importe recibido cero", async () => {
+  const t = setup();
+  t.store.getState().addToCart({ ...product, price: 0 });
+  assert.ok((await t.store.getState().completeSale("cash", "0")).success);
+  assert.equal(t.calls[0].args.p_amount_received, 0);
 });

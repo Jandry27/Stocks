@@ -2,13 +2,19 @@ import { useEffect, useState } from "react";
 import { useSalesStore } from "../store/salesStore";
 import { useAuthStore } from "../store/authStore";
 import { supabase } from "../lib/supabase";
-import { businessDate, dayRange, money, errorMessage } from "../lib/domain";
+import {
+  businessDate,
+  dayRange,
+  money,
+  errorMessage,
+  PAYMENT_LABELS,
+} from "../lib/domain";
 import Modal from "../components/Modal";
 import Receipt from "../components/Receipt";
+import SaleCorrections from "../components/SaleCorrections";
 import TransferDetails from "../components/TransferDetails";
 export default function SalesHistory() {
   const fetchSales = useSalesStore((s) => s.fetchSalesByDate),
-    fetchItems = useSalesStore((s) => s.fetchSaleItems),
     settings = useAuthStore((s) => s.storeSettings);
   const [date, setDate] = useState(businessDate()),
     [page, setPage] = useState(0),
@@ -22,7 +28,8 @@ export default function SalesHistory() {
     [selected, setSelected] = useState(null),
     [items, setItems] = useState(null),
     [detailError, setDetailError] = useState(""),
-    [retry, setRetry] = useState(0);
+    [retry, setRetry] = useState(0),
+    [detailRevision, setDetailRevision] = useState(0);
   useEffect(() => {
     let alive = true;
     Promise.all([
@@ -52,12 +59,18 @@ export default function SalesHistory() {
       alive = false;
     };
   }, [date, page, method, fetchSales, retry]);
+  const selectedId = selected?.id;
   useEffect(() => {
-    if (!selected) return;
+    if (!selectedId) return;
     let alive = true;
-    fetchItems(selected.id)
-      .then((data) => {
-        if (alive) setItems(data);
+    supabase
+      .rpc("sale_details", { p_sale_id: selectedId })
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (alive) {
+          setItems(data.items);
+          setSelected(data);
+        }
       })
       .catch((e) => {
         if (alive) setDetailError(errorMessage(e));
@@ -65,7 +78,7 @@ export default function SalesHistory() {
     return () => {
       alive = false;
     };
-  }, [selected, fetchItems]);
+  }, [selectedId, detailRevision]);
   return (
     <div className="page">
       <header className="page-heading">
@@ -96,7 +109,7 @@ export default function SalesHistory() {
             />
           </label>
           <div className="total-line">
-            <span>Total del día</span>
+            <span>Cobros netos del día</span>
             <strong>{summary === null ? "—" : money(summary.total)}</strong>
           </div>
         </div>
@@ -115,10 +128,17 @@ export default function SalesHistory() {
             </div>
           ))}
         </div>
+        {summary?.refunds > 0 && (
+          <p className="muted">
+            Ventas: {money(summary.gross)} · Reembolsos registrados hoy:{" "}
+            {money(summary.refunds)}. Los totales descuentan esos reembolsos.
+          </p>
+        )}
         <fieldset className="history-filters" disabled={loading}>
           <legend>Filtrar ventas</legend>
           {[
             ["all", "Todas"],
+            ["mixed", "Mixtos"],
             ["cash", "Efectivo"],
             ["card", "Tarjeta"],
             ["transfer", "Transferencia"],
@@ -176,18 +196,24 @@ export default function SalesHistory() {
                     minute: "2-digit",
                   })}{" "}
                   · {s.items_count} unidades
+                  {s.status && s.status !== "completed" && (
+                    <span>
+                      {" "}
+                      ·{" "}
+                      {
+                        {
+                          partially_refunded: "Devolución parcial",
+                          refunded: "Devuelta",
+                          voided: "Anulada",
+                        }[s.status]
+                      }
+                    </span>
+                  )}
                 </small>
               </span>
               <span>
-                {
-                  {
-                    cash: "Efectivo",
-                    card: "Tarjeta",
-                    transfer: "Transferencia",
-                  }[s.payment_method]
-                }{" "}
-                →
-                {s.payment_method === "transfer" && (
+                {PAYMENT_LABELS[s.payment_method]} →
+                {["transfer", "mixed"].includes(s.payment_method) && (
                   <small>
                     {s.transfer_receipt_path
                       ? "Con comprobante"
@@ -243,19 +269,28 @@ export default function SalesHistory() {
           ) : items ? (
             <>
               <Receipt sale={{ ...selected, items }} settings={settings} />
-              {selected.payment_method === "transfer" && (
+              {(selected.payment_method === "transfer" ||
+                selected.payments?.some((p) => p.method === "transfer")) && (
                 <TransferDetails
                   key={selected.id}
                   sale={selected}
                   onBusy={setSavingTransfer}
                   onSaved={(updated) => {
-                    setSelected(updated);
+                    setSelected((current) => ({ ...current, ...updated }));
                     setRows((all) =>
                       all.map((row) => (row.id === updated.id ? updated : row)),
                     );
                   }}
                 />
               )}
+              <SaleCorrections
+                sale={{ ...selected, items }}
+                onBusy={setSavingTransfer}
+                onSaved={() => {
+                  setDetailRevision((v) => v + 1);
+                  setRetry((v) => v + 1);
+                }}
+              />
               <button
                 className="btn btn-primary full"
                 onClick={() => window.print()}

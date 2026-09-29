@@ -55,7 +55,7 @@ export const useInventoryStore = create((set, get) => ({
         const { data, error } = await supabase
           .from("products")
           .select(
-            "id,barcode,name,price,stock,min_stock,category_id,categories(name)",
+            "id,barcode,name,price,unit_cost,stock,min_stock,category_id,categories(name)",
           )
           .eq("is_active", true)
           .order("id")
@@ -87,6 +87,10 @@ export const useInventoryStore = create((set, get) => ({
         name: product.name.trim(),
         barcode: product.barcode.trim(),
         price: cents(product.price) / 100,
+        unit_cost:
+          product.unit_cost == null || product.unit_cost === ""
+            ? null
+            : cents(product.unit_cost) / 100,
         stock: integer(product.stock),
         min_stock: integer(product.min_stock),
       },

@@ -5,6 +5,7 @@ import {
   businessDate,
   dayRange,
   errorMessage,
+  paymentParts,
 } from "../lib/domain.js";
 export function createSalesStore(
   client,
@@ -171,16 +172,31 @@ export function createSalesStore(
         if (!pending) {
           if (!get().cart.length) throw new Error("El carrito está vacío.");
           if (!getRegister()) throw new Error("Abre una caja antes de cobrar.");
-          if (!["cash", "card", "transfer"].includes(paymentMethod))
+          if (!["cash", "card", "transfer", "mixed"].includes(paymentMethod))
             throw new Error("Método de pago inválido.");
           const total = get().getCartTotal();
-          if (paymentMethod === "cash" && cents(amountReceived) < cents(total))
+          const parts =
+            paymentMethod === "mixed"
+              ? paymentParts(
+                  Object.fromEntries(
+                    (transfer.payments || []).map((p) => [p.method, p.amount]),
+                  ),
+                  total,
+                )
+              : null;
+          const cashPart =
+            paymentMethod === "cash"
+              ? total
+              : parts?.find((p) => p.method === "cash")?.amount || 0;
+          if (cashPart > 0 && cents(amountReceived) < cents(cashPart))
             throw new Error("El efectivo recibido es insuficiente.");
           pending = {
             rpc:
-              paymentMethod === "transfer"
-                ? "complete_sale_with_transfer"
-                : "complete_sale",
+              paymentMethod === "mixed"
+                ? "complete_sale_mixed"
+                : paymentMethod === "transfer"
+                  ? "complete_sale_with_transfer"
+                  : "complete_sale",
             user: getUser(),
             cart: get().cart,
             args: {
@@ -191,11 +207,15 @@ export function createSalesStore(
                 quantity: row.quantity,
                 unit_price: row.unit_price,
               })),
-              p_payment_method: paymentMethod,
+              ...(paymentMethod === "mixed"
+                ? { p_payments: parts }
+                : { p_payment_method: paymentMethod }),
               p_amount_received:
-                paymentMethod === "cash" ? cents(amountReceived) / 100 : null,
+                paymentMethod === "cash" || cashPart > 0
+                  ? cents(amountReceived) / 100
+                  : null,
               p_expected_total: total,
-              ...(paymentMethod === "transfer"
+              ...(["transfer", "mixed"].includes(paymentMethod)
                 ? {
                     p_reference: (transfer.reference || "").trim(),
                     p_receipt_path: transfer.receiptPath || null,
@@ -246,20 +266,30 @@ export function createSalesStore(
     fetchTodaySales: async () => get().fetchSalesByDate(businessDate()),
     fetchSalesByDate: async (date, page = 0, method = "all") => {
       const { start, end } = dayRange(date);
-      if (!["all", "cash", "card", "transfer"].includes(method))
+      if (!["all", "cash", "card", "transfer", "mixed"].includes(method))
         throw new Error("Método de pago inválido.");
       let query = client
         .from("sales")
-        .select("*", { count: "exact" })
+        .select(
+          method !== "all" && method !== "mixed"
+            ? "*,sale_payments!inner(*)"
+            : "*,sale_payments(*)",
+          { count: "exact" },
+        )
         .gte("created_at", start)
         .lt("created_at", end);
-      if (method !== "all") query = query.eq("payment_method", method);
+      if (method === "mixed") query = query.eq("payment_method", method);
+      else if (method !== "all")
+        query = query.eq("sale_payments.method", method);
       const { data, error, count } = await query
         .order("created_at", { ascending: false })
         .order("id")
         .range(page * 50, page * 50 + 49);
       if (error) throw error;
-      return { sales: data, count };
+      return {
+        sales: data.map((s) => ({ ...s, payments: s.sale_payments })),
+        count,
+      };
     },
     fetchSaleItems: async (id) => {
       const { data, error } = await client

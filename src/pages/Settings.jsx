@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useAuthStore } from "../store/authStore";
+import ProductImport from "../components/ProductImport";
+import StaffManager from "../components/StaffManager";
 import { errorMessage } from "../lib/domain";
 export default function Settings() {
   const { storeSettings, updateStoreSettings } = useAuthStore();
+  const [tab, setTab] = useState("store");
   const [form, setForm] = useState({
     store_name: storeSettings?.store_name || "",
     store_address: storeSettings?.store_address || "",
@@ -66,59 +69,100 @@ export default function Settings() {
           <p>Estos datos aparecen en los comprobantes.</p>
         </div>
       </header>
-      <form className="surface" onSubmit={save}>
-        <fieldset disabled={saving}>
-          <label className="field">
-            Logo de la tienda
-            {form.store_logo && (
-              <img
-                src={form.store_logo}
-                alt="Logo actual"
-                width="72"
-                height="72"
-              />
-            )}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={uploadLogo}
-            />
-          </label>
-          {[
-            ["store_name", "Nombre comercial", 120],
-            ["store_ruc", "Identificación del negocio", 30],
-            ["store_address", "Dirección", 300],
-          ].map(([key, label, max]) => (
-            <label className="field" key={key}>
-              {label}
+      <div className="tab-bar" aria-label="Configuración">
+        {[
+          ["store", "Datos de tienda"],
+          ["import", "Importar productos"],
+          ["staff", "Cajeros"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            className={`btn ${tab === key ? "btn-primary" : "btn-outline"}`}
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div hidden={tab !== "store"}>
+        <form className="surface" onSubmit={save}>
+          <fieldset disabled={saving}>
+            <label className="field">
+              Logo de la tienda
+              {form.store_logo && (
+                <img
+                  src={form.store_logo}
+                  alt="Logo actual"
+                  width="72"
+                  height="72"
+                />
+              )}
               <input
-                className="input"
-                required={key === "store_name"}
-                maxLength={max}
-                value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={uploadLogo}
               />
             </label>
-          ))}
-          {error && (
-            <p role="alert" className="error-message">
-              {error}
-            </p>
-          )}
-          {message && (
-            <p role="status" className="success-message">
-              {message}
-            </p>
-          )}
-          <button className="btn btn-primary">
-            {saving ? "Guardando…" : "Guardar cambios"}
-          </button>
-        </fieldset>
-      </form>
-      <p className="muted">
-        Instalación para una sola tienda. Los usuarios y sus permisos se
-        habilitan desde la administración de la base de datos.
-      </p>
+            {[
+              ["store_name", "Nombre comercial", 120],
+              ["store_ruc", "Identificación del negocio", 30],
+              ["store_address", "Dirección", 300],
+            ].map(([key, label, max]) => (
+              <label className="field" key={key}>
+                {label}
+                <input
+                  className="input"
+                  required={key === "store_name"}
+                  maxLength={max}
+                  value={form[key]}
+                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                />
+              </label>
+            ))}
+            {error && (
+              <p role="alert" className="error-message">
+                {error}
+              </p>
+            )}
+            {message && (
+              <p role="status" className="success-message">
+                {message}
+              </p>
+            )}
+            <button className="btn btn-primary">
+              {saving ? "Guardando…" : "Guardar cambios"}
+            </button>
+          </fieldset>
+        </form>
+        <section className="surface">
+          <h2>Tu tienda, lista para empezar</h2>
+          <ol>
+            <li>Guarda los datos y logo que aparecerán en tus comprobantes.</li>
+            <li>
+              Importa tu catálogo o crea los productos en Inventario. Incluye
+              costos para estimar el margen.
+            </li>
+            <li>
+              Crea una cuenta para cada cajero y entrega su acceso de forma
+              privada.
+            </li>
+            <li>
+              Abre la caja con el efectivo inicial y realiza una venta de
+              prueba.
+            </li>
+            <li>
+              Revisa Ventas y cierra la caja contando el efectivo disponible.
+            </li>
+          </ol>
+        </section>
+      </div>
+      <div hidden={tab !== "import"}>
+        <ProductImport />
+      </div>
+      <div hidden={tab !== "staff"}>
+        <StaffManager />
+      </div>
     </div>
   );
 }

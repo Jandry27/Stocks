@@ -64,6 +64,37 @@ async function setup(page) {
         opened_at: new Date().toISOString(),
       };
     else if (path.endsWith("/products")) data = [item];
+    else if (path.endsWith("/register_summary"))
+      data = {
+        initial: 10,
+        cash_sales: 2.5,
+        card_sales: 0,
+        transfer_sales: 0,
+        cash_refunds: 0,
+        refunds: 0,
+        income: 0,
+        expense: 0,
+        withdrawal: 0,
+        expected: 12.5,
+      };
+    else if (
+      [
+        "cash_movements",
+        "sale_returns",
+        "suppliers",
+        "purchases",
+        "list_staff",
+      ].some((name) => path.endsWith("/" + name))
+    )
+      data = [];
+    else if (path.endsWith("/cost_summary"))
+      data = {
+        gross_margin: 0,
+        cost: 0,
+        inventory_value: 0,
+        unknown_units: 0,
+        unvalued_products: 1,
+      };
     else if (path.endsWith("/categories")) data = [];
     else if (path.endsWith("/top_products")) data = [];
     else if (path.endsWith("/inventory_movements")) data = [];
@@ -214,6 +245,8 @@ for (const width of [320, 768, 1440]) {
       ["/history", "Historial de ventas"],
       ["/cash", "Control de caja"],
       ["/settings", "Mi tienda"],
+      ["/purchases", "Compras y costos"],
+      ["/account", "Mi cuenta"],
     ]) {
       await page.goto(path);
       await expect(
@@ -226,7 +259,7 @@ for (const width of [320, 768, 1440]) {
         ),
       ).toBe(true);
       await expect(page.getByRole("navigation").getByRole("link")).toHaveCount(
-        6,
+        7,
       );
       await page.screenshot({
         path: `test-results/pantalla-${path.replaceAll("/", "") || "resumen"}-${width}.png`,
@@ -409,11 +442,15 @@ test("transferencia: subida fallida, reintento sin duplicado y comprobante en hi
       body: JSON.stringify([saved]),
     });
   });
-  await page.route("**/rest/v1/sale_items?**", (route) =>
+  await page.route("**/rpc/sale_details", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(saved.items),
+      body: JSON.stringify({
+        ...saved,
+        payments: [{ method: "transfer", amount: 1.25 }],
+        returns: [],
+      }),
     }),
   );
   await page.route("**/storage/v1/object/sign/transfer-receipts/**", (route) =>
@@ -430,7 +467,8 @@ test("transferencia: subida fallida, reintento sin duplicado y comprobante en hi
   const filterRequest = page.waitForRequest(
     (r) =>
       r.url().includes("/rest/v1/sales?") &&
-      new URL(r.url()).searchParams.get("payment_method") === "eq.transfer",
+      new URL(r.url()).searchParams.get("sale_payments.method") ===
+        "eq.transfer",
   );
   await page
     .getByRole("button", { name: "Transferencia", exact: true })
@@ -497,7 +535,7 @@ test("historial: totales, filtro repetido y adjunto posterior sin crear una vent
   );
   await page.route("**/rest/v1/sales?**", (r) => {
     const method = new URL(r.request().url()).searchParams
-      .get("payment_method")
+      .get("sale_payments.method")
       ?.replace("eq.", "");
     const filtered = rows.filter((s) => !method || s.payment_method === method);
     return r.fulfill({
@@ -510,18 +548,24 @@ test("historial: totales, filtro repetido y adjunto posterior sin crear una vent
       body: JSON.stringify(filtered),
     });
   });
-  await page.route("**/rest/v1/sale_items?**", (r) =>
+  await page.route("**/rpc/sale_details", (r) =>
     r.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify([
-        {
-          product_name: item.name,
-          quantity: 1,
-          unit_price: 1.25,
-          subtotal: 1.25,
-        },
-      ]),
+      body: JSON.stringify({
+        ...rows[2],
+        payments: [{ method: "transfer", amount: 1.25 }],
+        returns: [],
+        items: [
+          {
+            id: "item-test",
+            product_name: item.name,
+            quantity: 1,
+            unit_price: 1.25,
+            subtotal: 1.25,
+          },
+        ],
+      }),
     }),
   );
   await page.route("**/storage/v1/object/transfer-receipts/**", (r) =>
@@ -598,4 +642,284 @@ test("historial: totales, filtro repetido y adjunto posterior sin crear una vent
   ).toBeVisible();
   expect(detailsCalls).toBe(1);
   expect(saleCalls).toBe(0);
+});
+
+test("pago mixto en celular: reparto, cambio y comprobante", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let payload;
+  await page.route("**/rpc/complete_sale_mixed", (r) => {
+    payload = r.request().postDataJSON();
+    return r.fulfill({
+      json: {
+        id: "mixed-test",
+        total: 1.25,
+        items_count: 1,
+        payment_method: "mixed",
+        amount_received: 1,
+        change_due: 0.5,
+        payments: payload.p_payments,
+        created_at: new Date().toISOString(),
+        items: [
+          {
+            product_id: 1,
+            product_name: item.name,
+            quantity: 1,
+            unit_price: 1.25,
+            subtotal: 1.25,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/pos");
+  await page.getByLabel("Nombre o código del producto").fill("12345678");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await page.getByRole("button", { name: "Cobrar venta", exact: true }).click();
+  await page.getByRole("button", { name: "Mixto", exact: true }).click();
+  await page.getByLabel("Parte en efectivo").fill("0,50");
+  await page.getByLabel("Parte en transferencia").fill("0,75");
+  await page.getByLabel("Efectivo recibido").fill("1,00");
+  await expect(page.getByRole("dialog")).toContainText("Cambio: $0,50");
+  await page.screenshot({
+    path: "test-results/pago-mixto.png",
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Confirmar pago", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Venta confirmada" }),
+  ).toBeVisible();
+  expect(payload.p_payments).toEqual([
+    { method: "cash", amount: 0.5 },
+    { method: "transfer", amount: 0.75 },
+  ]);
+  await expect(page.locator(".receipt")).toContainText("Transferencia: $0,75");
+});
+test("gasto con respuesta incierta se recupera tras recargar sin duplicarse", async ({
+  page,
+}) => {
+  await setup(page);
+  let calls = [];
+  await page.route("**/rpc/record_cash_movement", (r) => {
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({
+      status: calls.length === 1 ? 503 : 200,
+      json: calls.length === 1 ? { message: "network" } : { id: "movement-1" },
+    });
+  });
+  await page.goto("/cash");
+  await page.getByLabel("Importe", { exact: true }).fill("1,50");
+  await page.getByLabel("Motivo", { exact: true }).fill("Material de limpieza");
+  await page.getByRole("button", { name: "Registrar movimiento" }).click();
+  await expect(
+    page.getByRole("button", { name: "Verificar movimiento" }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Verificar movimiento" }).click();
+  await expect(
+    page.getByRole("button", { name: "Registrar movimiento" }),
+  ).toBeVisible();
+  expect(calls).toHaveLength(2);
+  expect(calls[0]).toEqual(calls[1]);
+  expect(calls[0].p_amount).toBe(1.5);
+});
+test("compra recibida conserva cantidades y costo con coma", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/rest/v1/suppliers?**", (r) =>
+    r.fulfill({
+      json: [{ id: "supplier-1", name: "Distribuidora de prueba" }],
+    }),
+  );
+  let payload;
+  await page.route("**/rpc/receive_purchase", (r) => {
+    payload = r.request().postDataJSON();
+    return r.fulfill({ json: { id: "purchase-1" } });
+  });
+  await page.goto("/purchases");
+  await page
+    .getByRole("combobox", { name: "Proveedor", exact: true })
+    .selectOption("supplier-1");
+  await page
+    .getByRole("combobox", { name: "Producto 1", exact: true })
+    .selectOption("1");
+  await page.getByLabel("Cantidad", { exact: true }).fill("4");
+  await page.getByLabel("Costo por unidad", { exact: true }).fill("0,85");
+  await page.screenshot({
+    path: "test-results/compra-mobile.png",
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Confirmar recepción de compra" })
+    .click();
+  await expect(page.getByRole("status")).toContainText("Compra registrada");
+  expect(payload.p_items).toEqual([
+    { product_id: 1, quantity: 4, unit_cost: 0.85 },
+  ]);
+  expect(payload.p_payment_source).toBe("external");
+});
+test("importación Excel real con vista previa y bloqueo de CSV duplicado", async ({
+  page,
+}) => {
+  await setup(page);
+  let payload;
+  await page.route("**/rpc/import_products", (r) => {
+    payload = r.request().postDataJSON();
+    return r.fulfill({ json: { count: 1 } });
+  });
+  await page.goto("/settings");
+  await page
+    .getByRole("button", { name: "Importar productos", exact: true })
+    .click();
+  await page.getByLabel("Archivo de productos").setInputFiles({
+    name: "duplicados.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("codigo;nombre;precio\n12345678;Repetido;1,50\n"),
+  });
+  await expect(page.getByRole("alert")).toContainText("ya existe");
+  await expect(
+    page.getByRole("button", { name: "Confirmar importación" }),
+  ).toBeDisabled();
+  await page
+    .getByLabel("Archivo de productos")
+    .setInputFiles("tests/fixtures/catalogo.xlsx");
+  await expect(
+    page.getByRole("heading", { name: "Vista previa · 1 productos válidos" }),
+  ).toBeVisible();
+  await expect(page.locator(".data-table")).toContainText("001234");
+  await page.getByRole("button", { name: "Confirmar importación" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "1 productos importados",
+  );
+  expect(payload.p_rows[0].unit_cost).toBe(1.25);
+});
+test("devolución parcial selecciona productos, medio y motivo", async ({
+  page,
+}) => {
+  await setup(page);
+  const sale = {
+    id: "sale-return",
+    status: "completed",
+    total: 2.5,
+    items_count: 2,
+    payment_method: "cash",
+    created_at: new Date().toISOString(),
+    items: [
+      {
+        id: "line-1",
+        product_id: 1,
+        product_name: item.name,
+        quantity: 2,
+        returned_quantity: 0,
+        unit_price: 1.25,
+        subtotal: 2.5,
+      },
+    ],
+    payments: [{ method: "cash", amount: 2.5, refunded_amount: 0 }],
+    returns: [],
+  };
+  let payload;
+  await page.route("**/rest/v1/sales?**", (r) => r.fulfill({ json: [sale] }));
+  await page.route("**/rpc/sale_details", (r) => r.fulfill({ json: sale }));
+  await page.route("**/rpc/refund_sale", (r) => {
+    payload = r.request().postDataJSON();
+    return r.fulfill({ json: { id: "return-1" } });
+  });
+  await page.goto("/history");
+  await page.locator(".sale-row").click();
+  await page.getByRole("button", { name: "Devolver o anular venta" }).click();
+  await page.getByLabel("Cantidad a devolver de Arroz del campo").fill("1");
+  await page.getByLabel("Motivo de la corrección").fill("Producto equivocado");
+  await page
+    .getByLabel("Confirmo la devolución del dinero", { exact: false })
+    .check();
+  await page.getByRole("button", { name: "Confirmar corrección" }).click();
+  await expect(
+    page.getByRole("button", { name: "Devolver o anular venta" }),
+  ).toBeVisible();
+  expect(payload.p_items).toEqual([
+    { sale_item_id: "line-1", quantity: 1, restock: true },
+  ]);
+  expect(payload.p_payments).toEqual([{ method: "cash", amount: 1.25 }]);
+});
+test("alta de cajero recupera errores corregibles y cambio de contraseña propio", async ({
+  page,
+}) => {
+  await setup(page);
+  let attempts = 0;
+  await page.route("**/functions/v1/manage-cashiers", (r) => {
+    attempts++;
+    return r.fulfill({
+      status: attempts === 1 ? 409 : 200,
+      json:
+        attempts === 1
+          ? { error: "Este correo ya pertenece a un usuario." }
+          : {
+              id: "new-cashier",
+              email: "cajero@example.invalid",
+              name: "Cajero demo",
+            },
+    });
+  });
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Cajeros", exact: true }).click();
+  await page.getByLabel("Nombre del cajero").fill("Cajero demo");
+  await page.getByLabel("Correo del cajero").fill("cajero@example.invalid");
+  await page
+    .getByLabel("Contraseña inicial del cajero")
+    .fill("SoloPruebas-12345");
+  await page.getByRole("button", { name: "Crear cajero", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("ya pertenece");
+  await expect(page.getByLabel("Correo del cajero")).toBeEnabled();
+  await page.getByRole("button", { name: "Crear cajero", exact: true }).click();
+  await expect(
+    page.getByText("Cuenta creada: cajero@example.invalid"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ocultar contraseña" }).click();
+  await page.getByRole("link", { name: "Mi cuenta", exact: true }).click();
+  await page
+    .getByLabel("Nueva contraseña", { exact: true })
+    .fill("NuevaSoloPrueba-123");
+  await page.getByLabel("Repetir nueva contraseña").fill("NuevaSoloPrueba-123");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Contraseña actualizada",
+  );
+});
+
+test("costo pendiente se verifica con el mismo intento tras recargar", async ({
+  page,
+}) => {
+  await setup(page);
+  const calls = [];
+  await page.route("**/rpc/set_product_cost", (r) => {
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({
+      status: calls.length === 1 ? 503 : 200,
+      json: calls.length === 1 ? { message: "network" } : { id: "cost-change" },
+    });
+  });
+  await page.goto("/purchases");
+  await page.getByRole("button", { name: "Costos y margen" }).click();
+  await page
+    .getByRole("combobox", { name: "Producto para costo" })
+    .selectOption("1");
+  await page.getByLabel("Costo unitario actual").fill("0,85");
+  await page.getByLabel("Motivo del costo").fill("Factura inicial");
+  await page.getByRole("button", { name: "Guardar costo" }).click();
+  await expect(
+    page.getByRole("button", { name: "Verificar costo" }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Costos y margen" }).click();
+  await page.getByRole("button", { name: "Verificar costo" }).click();
+  await expect(page.getByRole("status")).toContainText("Costo actualizado");
+  expect(calls).toHaveLength(2);
+  expect(calls[0]).toEqual(calls[1]);
 });

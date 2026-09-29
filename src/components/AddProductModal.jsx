@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useInventoryStore } from "../store/inventoryStore";
+import { errorMessage } from "../lib/domain";
 import Scanner from "./Scanner";
 import { Camera } from "lucide-react";
 import { useUIStore } from "../store/uiStore";
@@ -17,6 +18,7 @@ export default function AddProductModal({ onClose, initialBarcode = "" }) {
     name: "",
     category_id: "",
     price: "",
+    unit_cost: "",
     stock: "",
     min_stock: "",
   });
@@ -37,17 +39,15 @@ export default function AddProductModal({ onClose, initialBarcode = "" }) {
         barcode: formData.barcode,
         name: formData.name,
         category_id: finalCategoryId || null,
-        price: parseFloat(formData.price),
+        price: formData.price,
+        unit_cost: formData.unit_cost,
         stock: parseInt(formData.stock, 10),
         min_stock: formData.min_stock ? parseInt(formData.min_stock, 10) : 10,
       });
       showToast("Producto guardado correctamente.");
       onClose();
-    } catch {
-      showToast(
-        "Error al guardar el producto. Verifica que el código no exista.",
-        "error",
-      );
+    } catch (error) {
+      showToast(errorMessage(error), "error");
     } finally {
       setLoading(false);
     }
@@ -170,8 +170,8 @@ export default function AddProductModal({ onClose, initialBarcode = "" }) {
               <div className="form-group" style={{ flex: 1 }}>
                 <label>Precio de Venta ($)</label>
                 <input
-                  type="number"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   required
                   className="input"
                   value={formData.price}
@@ -194,6 +194,18 @@ export default function AddProductModal({ onClose, initialBarcode = "" }) {
               </div>
             </div>
 
+            <label className="field">
+              Costo inicial por unidad (opcional)
+              <input
+                className="input"
+                inputMode="decimal"
+                value={formData.unit_cost}
+                onChange={(e) =>
+                  setFormData({ ...formData, unit_cost: e.target.value })
+                }
+              />
+              <small>Déjalo vacío si todavía no conoces el costo.</small>
+            </label>
             <div className="form-group">
               <label>Alerta de Stock Bajo (Mínimo)</label>
               <input

@@ -65,3 +65,24 @@ export function errorMessage(error) {
   if (error?.code === "P0001" || error?.code === "22023") return error.message;
   return "No se pudo completar la operación. Revisa la conexión e inténtalo nuevamente.";
 }
+
+export const PAYMENT_LABELS = {
+  cash: "Efectivo",
+  card: "Tarjeta",
+  transfer: "Transferencia",
+  mixed: "Mixto",
+};
+export function paymentParts(values, total) {
+  const parts = Object.entries(values)
+    .filter(([, v]) => String(v).trim() !== "")
+    .map(([method, value]) => ({ method, amount: cents(value) / 100 }))
+    .filter((p) => p.amount > 0);
+  if (
+    parts.length < 2 ||
+    parts.some((p) => !["cash", "card", "transfer"].includes(p.method))
+  )
+    throw new Error("Usa al menos dos formas de pago.");
+  if (parts.reduce((sum, p) => sum + cents(p.amount), 0) !== cents(total))
+    throw new Error("Los pagos deben sumar exactamente el total.");
+  return parts;
+}

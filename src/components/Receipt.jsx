@@ -1,4 +1,4 @@
-import { money } from "../lib/domain";
+import { money, PAYMENT_LABELS } from "../lib/domain";
 export default function Receipt({ sale, settings }) {
   return (
     <section
@@ -39,18 +39,29 @@ export default function Receipt({ sale, settings }) {
         <span>Total</span>
         <strong>{money(sale.total)}</strong>
       </div>
-      <p>
-        Pago:{" "}
-        {
-          { cash: "Efectivo", card: "Tarjeta", transfer: "Transferencia" }[
-            sale.payment_method
-          ]
-        }
-      </p>
-      {sale.payment_method === "cash" && sale.amount_received != null && (
+      <p>Pago: {PAYMENT_LABELS[sale.payment_method]}</p>
+      {sale.amount_received != null && (
         <p>
           Recibido: {money(sale.amount_received)} · Cambio:{" "}
           {money(sale.change_due)}
+        </p>
+      )}
+      {sale.payment_method === "mixed" &&
+        sale.payments?.map((p) => (
+          <p key={p.method}>
+            {PAYMENT_LABELS[p.method]}: {money(p.amount)}
+          </p>
+        ))}
+      {sale.status && sale.status !== "completed" && (
+        <p>
+          Estado:{" "}
+          {
+            {
+              partially_refunded: "Devolución parcial",
+              refunded: "Devuelta",
+              voided: "Anulada",
+            }[sale.status]
+          }
         </p>
       )}
       <p className="muted">

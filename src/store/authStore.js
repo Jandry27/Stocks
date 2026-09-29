@@ -71,7 +71,10 @@ export const useAuthStore = create((set, get) => ({
     };
     // La consulta se agenda fuera del callback para no bloquear el cliente de autenticación.
     const result = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "TOKEN_REFRESHED" && session?.user?.id === currentUser) {
+      if (
+        ["TOKEN_REFRESHED", "USER_UPDATED"].includes(event) &&
+        session?.user?.id === currentUser
+      ) {
         set({ session });
         return;
       }
