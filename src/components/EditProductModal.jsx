@@ -1,43 +1,30 @@
-import React, { useState, useEffect } from 'react';
-import { useInventoryStore } from '../store/inventoryStore';
-import { useUIStore } from '../store/uiStore';
+import React, { useState } from "react";
+import { useInventoryStore } from "../store/inventoryStore";
+import { useUIStore } from "../store/uiStore";
 
 export default function EditProductModal({ product, onClose }) {
   const { categories, updateProduct, createCategory } = useInventoryStore();
   const { showToast } = useUIStore();
   const [loading, setLoading] = useState(false);
   const [isNewCategory, setIsNewCategory] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  
-  const [formData, setFormData] = useState({
-    barcode: '',
-    name: '',
-    category_id: '',
-    price: '',
-    stock: '',
-    min_stock: ''
-  });
+  const [newCategoryName, setNewCategoryName] = useState("");
 
-  useEffect(() => {
-    if (product) {
-      setFormData({
-        barcode: product.barcode || '',
-        name: product.name || '',
-        category_id: product.category_id || '',
-        price: product.price || '',
-        stock: product.stock !== null ? product.stock : '',
-        min_stock: product.min_stock !== null ? product.min_stock : 10
-      });
-    }
-  }, [product]);
+  const [formData, setFormData] = useState({
+    barcode: product.barcode || "",
+    name: product.name || "",
+    category_id: product.category_id || "",
+    price: product.price ?? "",
+    stock: product.stock ?? 0,
+    min_stock: product.min_stock ?? 10,
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
       let finalCategoryId = formData.category_id;
-      
-      if (isNewCategory && newCategoryName.trim() !== '') {
+
+      if (isNewCategory && newCategoryName.trim() !== "") {
         const newCat = await createCategory(newCategoryName.trim());
         finalCategoryId = newCat.id;
       }
@@ -48,12 +35,12 @@ export default function EditProductModal({ product, onClose }) {
         category_id: finalCategoryId || null,
         price: parseFloat(formData.price),
         stock: parseInt(formData.stock, 10),
-        min_stock: formData.min_stock ? parseInt(formData.min_stock, 10) : 10
+        min_stock: formData.min_stock ? parseInt(formData.min_stock, 10) : 10,
       });
-      showToast('Producto actualizado correctamente.');
+      showToast("Producto actualizado correctamente.");
       onClose();
-    } catch (error) {
-      showToast('Error al actualizar el producto.', 'error');
+    } catch {
+      showToast("Error al actualizar el producto.", "error");
     } finally {
       setLoading(false);
     }
@@ -61,67 +48,93 @@ export default function EditProductModal({ product, onClose }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Editar Producto</h2>
-          <button onClick={onClose} className="mobile-close-btn" style={{ display: 'block' }}>×</button>
+          <button
+            onClick={onClose}
+            className="mobile-close-btn"
+            style={{ display: "block" }}
+          >
+            ×
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: "flex", flexDirection: "column", flex: 1 }}
+        >
           <div className="modal-body">
             <div className="form-group">
               <label>Código de Barras</label>
-              <input 
-                type="text" 
-                required 
-                className="input" 
+              <input
+                type="text"
+                required
+                className="input"
                 value={formData.barcode}
-                onChange={e => setFormData({...formData, barcode: e.target.value})}
+                onChange={(e) =>
+                  setFormData({ ...formData, barcode: e.target.value })
+                }
               />
             </div>
 
             <div className="form-group">
               <label>Nombre del Producto</label>
-              <input 
-                type="text" 
-                required 
-                className="input" 
+              <input
+                type="text"
+                required
+                className="input"
                 value={formData.name}
-                onChange={e => setFormData({...formData, name: e.target.value})}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
               />
             </div>
 
             <div className="form-group">
-              <div className="flex justify-between items-center" style={{ marginBottom: '0.25rem' }}>
+              <div
+                className="flex justify-between items-center"
+                style={{ marginBottom: "0.25rem" }}
+              >
                 <label style={{ margin: 0 }}>Categoría</label>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setIsNewCategory(!isNewCategory)}
-                  style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: '0.875rem' }}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "var(--color-primary)",
+                    cursor: "pointer",
+                    fontSize: "0.875rem",
+                  }}
                 >
-                  {isNewCategory ? 'Seleccionar existente' : '+ Crear nueva'}
+                  {isNewCategory ? "Seleccionar existente" : "+ Crear nueva"}
                 </button>
               </div>
-              
+
               {isNewCategory ? (
-                <input 
+                <input
                   type="text"
                   required
                   placeholder="Nombre de la nueva categoría"
                   className="input"
                   value={newCategoryName}
-                  onChange={e => setNewCategoryName(e.target.value)}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
                 />
               ) : (
-                <select 
-                  className="input" 
-                  required 
-                  value={formData.category_id || ''}
-                  onChange={e => setFormData({...formData, category_id: e.target.value})}
+                <select
+                  className="input"
+                  required
+                  value={formData.category_id || ""}
+                  onChange={(e) =>
+                    setFormData({ ...formData, category_id: e.target.value })
+                  }
                 >
                   <option value="">Seleccione una categoría</option>
-                  {categories.map(cat => (
-                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
                   ))}
                 </select>
               )}
@@ -130,43 +143,57 @@ export default function EditProductModal({ product, onClose }) {
             <div className="form-row">
               <div className="form-group" style={{ flex: 1 }}>
                 <label>Precio de Venta ($)</label>
-                <input 
-                  type="number" 
-                  step="0.01" 
-                  required 
-                  className="input" 
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  className="input"
                   value={formData.price}
-                  onChange={e => setFormData({...formData, price: e.target.value})}
+                  onChange={(e) =>
+                    setFormData({ ...formData, price: e.target.value })
+                  }
                 />
               </div>
               <div className="form-group" style={{ flex: 1 }}>
                 <label>Stock Actual</label>
-                <input 
-                  type="number" 
-                  required 
-                  className="input" 
+                <input
+                  type="number"
+                  required
+                  className="input"
+                  disabled
+                  aria-label="Existencias: usa Ajustar para registrar un movimiento"
                   value={formData.stock}
-                  onChange={e => setFormData({...formData, stock: e.target.value})}
+                  onChange={(e) =>
+                    setFormData({ ...formData, stock: e.target.value })
+                  }
                 />
               </div>
             </div>
-            
+
             <div className="form-group">
               <label>Alerta de Stock Bajo (Mínimo)</label>
-              <input 
-                type="number" 
-                className="input" 
+              <input
+                type="number"
+                className="input"
                 placeholder="Ej. 10"
                 value={formData.min_stock}
-                onChange={e => setFormData({...formData, min_stock: e.target.value})}
+                onChange={(e) =>
+                  setFormData({ ...formData, min_stock: e.target.value })
+                }
               />
             </div>
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="btn btn-outline" onClick={onClose}>Cancelar</button>
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Actualizando...' : 'Actualizar Producto'}
+            <button type="button" className="btn btn-outline" onClick={onClose}>
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={loading}
+            >
+              {loading ? "Actualizando..." : "Actualizar Producto"}
             </button>
           </div>
         </form>

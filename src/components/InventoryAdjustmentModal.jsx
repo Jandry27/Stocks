@@ -1,163 +1,167 @@
-import React, { useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { useAuthStore } from '../store/authStore';
-import { useUIStore } from '../store/uiStore';
-import { X, Search } from 'lucide-react';
-
-export default function InventoryAdjustmentModal({ products, onClose, onRefresh }) {
-  const { session } = useAuthStore();
-  const { showToast } = useUIStore();
-
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [quantity, setQuantity] = useState('');
-  const [reason, setReason] = useState('Merma');
-  const [notes, setNotes] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    (p.barcode && p.barcode.includes(searchTerm))
-  );
-
-  const handleAdjust = async (e) => {
+import { useState, useRef } from "react";
+import { supabase } from "../lib/supabase";
+import { useUIStore } from "../store/uiStore";
+import { integer, errorMessage } from "../lib/domain";
+import Modal from "./Modal";
+import Scanner from "./Scanner";
+import { useAuthStore } from "../store/authStore";
+export default function InventoryAdjustmentModal({
+  products,
+  onClose,
+  onRefresh,
+}) {
+  const storageKey = `stocks:inventory-pending:${useAuthStore((s) => s.session?.user.id)}`;
+  const [scanning, setScanning] = useState(false);
+  const [selected, setSelected] = useState(""),
+    [quantity, setQuantity] = useState(""),
+    [reason, setReason] = useState("Entrada"),
+    [notes, setNotes] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [pending, setPending] = useState(() => {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey) || "null");
+      } catch {
+        return null;
+      }
+    });
+  const request = useRef(crypto.randomUUID()),
+    toast = useUIStore((s) => s.showToast);
+  async function submit(e) {
     e.preventDefault();
-    if (!selectedProduct || !quantity || quantity === '0') {
-      showToast('Por favor completa todos los campos correctamente.', 'error');
-      return;
-    }
-
-    setLoading(true);
+    if (busy) return;
+    setError("");
+    setBusy(true);
     try {
-      const qty = parseInt(quantity, 10);
-
-      // 1. Registrar el ajuste
-      const { error: adjustmentError } = await supabase
-        .from('inventory_adjustments')
-        .insert([{
-          product_id: selectedProduct.id,
-          user_id: session.user.id,
-          quantity: qty,
-          reason,
-          notes
-        }]);
-
-      if (adjustmentError) throw adjustmentError;
-
-      // 2. Actualizar el stock
-      const { error: stockError } = await supabase
-        .from('products')
-        .update({ stock: selectedProduct.stock + qty })
-        .eq('id', selectedProduct.id);
-
-      if (stockError) throw stockError;
-
-      showToast('Ajuste de inventario guardado correctamente.');
+      const amount = pending
+        ? Math.abs(pending.p_quantity)
+        : integer(quantity, 1);
+      const args = pending || {
+        p_request_id: request.current,
+        p_product_id: Number(selected),
+        p_quantity: ["Merma", "Caducidad"].includes(reason) ? -amount : amount,
+        p_reason: reason,
+        p_notes: notes,
+      };
+      localStorage.setItem(storageKey, JSON.stringify(args));
+      setPending(args);
+      const { error } = await supabase.rpc("adjust_inventory", args);
+      if (error) {
+        if (["P0001", "42501", "PGRST202"].includes(error.code)) {
+          localStorage.removeItem(storageKey);
+          setPending(null);
+        }
+        throw error;
+      }
+      localStorage.removeItem(storageKey);
+      setPending(null);
+      toast("Movimiento registrado.");
       onRefresh();
       onClose();
-    } catch (error) {
-      console.error('Error al registrar ajuste:', error);
-      showToast('Error al registrar el ajuste', 'error');
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  };
-
+  }
   return (
-    <div className="glass-modal-overlay">
-      <div className="glass-panel" style={{ width: '100%', maxWidth: '500px', borderRadius: 'var(--radius-xl)', padding: '1.5rem', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-          <h3 style={{ margin: 0 }}>Ajuste de Inventario</h3>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-            <X size={24} />
+    <Modal
+      title="Entrada o ajuste de inventario"
+      onClose={onClose}
+      busy={busy || Boolean(pending)}
+    >
+      {scanning && (
+        <Scanner
+          onClose={() => setScanning(false)}
+          onScan={(code) => {
+            const product = products.find((p) => p.barcode === code);
+            setScanning(false);
+            if (product) {
+              setSelected(String(product.id));
+              setError("");
+            } else setError("Producto no registrado. Créalo desde Inventario.");
+          }}
+        />
+      )}
+      <form onSubmit={submit}>
+        <fieldset disabled={busy || Boolean(pending)}>
+          <button
+            type="button"
+            className="btn btn-outline full"
+            onClick={() => setScanning(true)}
+          >
+            Escanear producto con cámara
           </button>
-        </div>
-
-        <form onSubmit={handleAdjust} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', overflowY: 'auto', paddingRight: '0.5rem' }}>
-          
-          {!selectedProduct ? (
-            <div>
-              <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.5rem' }}>Buscar Producto</label>
-              <div style={{ position: 'relative', marginBottom: '1rem' }}>
-                <Search size={18} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
-                <input 
-                  type="text" 
-                  className="input" 
-                  placeholder="Nombre o código de barras..." 
-                  value={searchTerm} 
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  style={{ width: '100%', paddingLeft: '2.5rem' }}
-                />
-              </div>
-              <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', maxHeight: '200px', overflowY: 'auto' }}>
-                {filteredProducts.slice(0, 20).map(p => (
-                  <div 
-                    key={p.id} 
-                    onClick={() => setSelectedProduct(p)}
-                    style={{ padding: '0.75rem 1rem', cursor: 'pointer', borderBottom: '1px solid var(--color-border)' }}
-                    className="hover:bg-gray-50"
-                  >
-                    <div style={{ fontWeight: 600 }}>{p.name}</div>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Stock actual: {p.stock}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div style={{ background: 'rgba(79, 70, 229, 0.1)', padding: '1rem', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>{selectedProduct.name}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>Stock actual: {selectedProduct.stock}</div>
-                </div>
-                <button type="button" onClick={() => setSelectedProduct(null)} style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600 }}>Cambiar</button>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.5rem' }}>Motivo del Ajuste</label>
-                <select className="input" value={reason} onChange={(e) => setReason(e.target.value)} style={{ width: '100%' }}>
-                  <option value="Merma">Merma (Pérdida/Rotura)</option>
-                  <option value="Caducidad">Caducidad</option>
-                  <option value="Devolución">Devolución</option>
-                  <option value="Corrección">Corrección de Inventario</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.5rem' }}>Cantidad (Usa negativo - para restar)</label>
-                <input 
-                  type="number" 
-                  className="input" 
-                  placeholder="-1" 
-                  value={quantity} 
-                  onChange={(e) => setQuantity(e.target.value)}
-                  style={{ width: '100%' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.5rem' }}>Notas (Opcional)</label>
-                <textarea 
-                  className="input" 
-                  rows="2"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  style={{ width: '100%', resize: 'vertical' }}
-                />
-              </div>
-            </>
-          )}
-
-          <div style={{ marginTop: '1rem', display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-outline" onClick={onClose} disabled={loading}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={!selectedProduct || !quantity || loading}>
-              {loading ? 'Guardando...' : 'Guardar Ajuste'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          <label className="field">
+            Producto
+            <select
+              className="input"
+              required
+              value={selected}
+              onChange={(e) => setSelected(e.target.value)}
+            >
+              <option value="">Selecciona un producto</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.stock} disponibles
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Movimiento
+            <select
+              className="input"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            >
+              {["Entrada", "Merma", "Caducidad", "Devolución"].map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Unidades
+            <input
+              className="input"
+              type="number"
+              min="1"
+              max="1000000"
+              step="1"
+              required
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Observación
+            <input
+              className="input"
+              maxLength="1000"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </label>
+        </fieldset>
+        {pending && (
+          <p className="notice">
+            Verifica este movimiento antes de cerrar. El reintento no duplicará
+            las unidades.
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="error-message">
+            {error}
+          </p>
+        )}
+        <button className="btn btn-primary full" disabled={busy}>
+          {busy
+            ? "Guardando…"
+            : pending
+              ? "Verificar movimiento"
+              : "Guardar movimiento"}
+        </button>
+      </form>
+    </Modal>
   );
 }

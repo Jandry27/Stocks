@@ -1,27 +1,9 @@
-# Product
+# StockPOS
 
-<!-- impeccable:product-schema 1 -->
+Una instalación independiente para un minimarket. Cobro por unidades con escáner de cámara o lector externo, catálogo, entradas y salidas de inventario, caja y reportes. Prioriza exactitud de ventas, uso móvil y controles de acceso en PostgreSQL.
 
-## Platform
+El precio del catálogo es el precio final en USD. El sistema no calcula utilidad ni genera facturas electrónicas. No se ofrece operación offline. Para otro negocio se replica el código con una base Supabase independiente.
 
-web
+Navegación: Vender, Caja, Resumen, Inventario, Ventas y Mi tienda. Los cajeros acceden únicamente a Vender, Caja y sus Ventas. Los administradores gestionan catálogo y reportes.
 
-## Users
-Dependientes de tienda que necesitan realizar cobros de forma rápida y sin distracciones utilizando un escáner de códigos de barras, y administradores que revisan el inventario y el historial de ventas desde dispositivos móviles o de escritorio.
-
-## Product Purpose
-Un sistema de Punto de Venta (POS) e inventario enfocado en la velocidad operativa, la reducción de carga cognitiva y la total adaptabilidad a pantallas móviles.
-
-## Positioning
-Un POS local y ultrarrápido que prioriza la inmediatez del escaneo y la claridad de la interfaz por encima de funciones redundantes.
-
-## Operating Context
-El sistema opera en un entorno de tienda, donde la velocidad de atención al cliente es crítica. Se utiliza frecuentemente con escáneres físicos y debe responder instantáneamente en móviles a través de la red local.
-
-## Capabilities and Constraints
-- Funcionalidad principal: Ventas rápidas, gestión de inventario, historial diario, y configuraciones locales.
-- Restricciones: Opera con una base de datos local conectada a Supabase (sin columna `tax_rate` en productos). Diseño "Mobile-First" obligatorio.
-
-## Brand Commitments
-- UI limpia, tipografía clara, y feedback visual inmediato (micro-interacciones al hacer clic o tocar).
-- Enfoque visual en el modo "Operate": escaneabilidad y función por encima de expresión artística.
+Antes de la primera venta real: verificar permisos, apertura/cierre, cámara y comprobantes en los equipos del cliente; configurar y probar recuperación de datos; capacitar al responsable.

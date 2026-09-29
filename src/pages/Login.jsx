@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { useAuthStore } from '../store/authStore';
-import { useUIStore } from '../store/uiStore';
-import { LogIn } from 'lucide-react';
+import React, { useState } from "react";
+import { useAuthStore } from "../store/authStore";
+import { useUIStore } from "../store/uiStore";
+import { LogIn } from "lucide-react";
 
 export default function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const { login } = useAuthStore();
   const { showToast } = useUIStore();
@@ -13,17 +13,17 @@ export default function Login() {
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!email || !password) {
-      showToast('Por favor, ingresa correo y contraseña', 'error');
+      showToast("Por favor, ingresa correo y contraseña", "error");
       return;
     }
-    
+
     setLoading(true);
     try {
       await login(email, password);
-      showToast('Sesión iniciada correctamente');
+      showToast("Sesión iniciada correctamente");
     } catch (error) {
-      console.error('Error al iniciar sesión:', error);
-      showToast('Correo o contraseña incorrectos', 'error');
+      console.error("Error al iniciar sesión:", error);
+      showToast("Correo o contraseña incorrectos", "error");
     } finally {
       setLoading(false);
     }
@@ -68,10 +68,25 @@ export default function Login() {
           <button
             type="submit"
             className="btn btn-primary"
-            style={{ width: '100%', marginTop: '1rem', padding: '1rem', fontSize: '1.1rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem' }}
+            style={{
+              width: "100%",
+              marginTop: "1rem",
+              padding: "1rem",
+              fontSize: "1.1rem",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: "0.5rem",
+            }}
             disabled={loading}
           >
-            {loading ? 'Iniciando...' : <><LogIn size={20} /> Entrar</>}
+            {loading ? (
+              "Iniciando..."
+            ) : (
+              <>
+                <LogIn size={20} /> Entrar
+              </>
+            )}
           </button>
         </form>
       </div>

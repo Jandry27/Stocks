@@ -1,8 +1,8 @@
-import React from 'react'
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.jsx'
+import React from "react";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./index.css";
+import App from "./App.jsx";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -22,15 +22,24 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: '20px', color: 'red', fontFamily: 'monospace' }}>
-          <h2>Oops, something went wrong.</h2>
-          <details style={{ whiteSpace: 'pre-wrap' }}>
-            <summary>Click for error details</summary>
-            <br />
-            {this.state.error && this.state.error.toString()}
-            <br />
-            {this.state.errorInfo && this.state.errorInfo.componentStack}
-          </details>
+        <div className="app-loading">
+          <h1>No pudimos mostrar esta pantalla</h1>
+          <p>
+            Recarga la aplicación. Si había una venta pendiente, verifica su
+            estado antes de volver a cobrar.
+          </p>
+          <button
+            className="btn btn-primary"
+            onClick={() => window.location.reload()}
+          >
+            Recargar Stocks
+          </button>
+          {import.meta.env.DEV && (
+            <details>
+              <summary>Detalle para desarrollo</summary>
+              <pre>{this.state.error?.toString()}</pre>
+            </details>
+          )}
         </div>
       );
     }
@@ -38,10 +47,10 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-createRoot(document.getElementById('root')).render(
+createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
   </StrictMode>,
-)
+);
