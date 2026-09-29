@@ -4,8 +4,16 @@ export const money = (value) =>
   new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" }).format(
     Number(value || 0),
   );
+// Los teclados decimales de iOS usan coma según el idioma del dispositivo.
+export function parseAmount(value) {
+  const text = String(value ?? "").trim();
+  if (!/^(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/.test(text)) return null;
+  const amount = Number(text.replace(",", "."));
+  return Number.isFinite(amount) && amount <= 99999999 ? amount : null;
+}
 export function cents(value) {
-  const number = Number(value);
+  const number =
+    typeof value === "string" ? (parseAmount(value) ?? NaN) : Number(value);
   if (
     value === "" ||
     value === null ||

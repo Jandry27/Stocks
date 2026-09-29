@@ -158,7 +158,11 @@ export function createSalesStore(
         });
       set({ cart: selected.cart, heldCarts: held });
     },
-    completeSale: async (paymentMethod = "cash", amountReceived = null) => {
+    completeSale: async (
+      paymentMethod = "cash",
+      amountReceived = null,
+      transfer = {},
+    ) => {
       if (get().processing) return { error: "Ya se está procesando la venta." };
       if (!getUser()) return { error: "Inicia sesión nuevamente." };
       const ticket = revision;
@@ -173,6 +177,10 @@ export function createSalesStore(
           if (paymentMethod === "cash" && cents(amountReceived) < cents(total))
             throw new Error("El efectivo recibido es insuficiente.");
           pending = {
+            rpc:
+              paymentMethod === "transfer"
+                ? "complete_sale_with_transfer"
+                : "complete_sale",
             user: getUser(),
             cart: get().cart,
             args: {
@@ -187,6 +195,12 @@ export function createSalesStore(
               p_amount_received:
                 paymentMethod === "cash" ? cents(amountReceived) / 100 : null,
               p_expected_total: total,
+              ...(paymentMethod === "transfer"
+                ? {
+                    p_reference: (transfer.reference || "").trim(),
+                    p_receipt_path: transfer.receiptPath || null,
+                  }
+                : {}),
             },
           };
           // Se conserva antes de enviar; un fallo de red se reintenta con la misma identidad.
@@ -194,7 +208,10 @@ export function createSalesStore(
           set({ pending });
         }
         set({ processing: true });
-        const { data, error } = await client.rpc("complete_sale", pending.args);
+        const { data, error } = await client.rpc(
+          pending.rpc || "complete_sale",
+          pending.args,
+        );
         if (ticket !== revision)
           return {
             error: "La sesión cambió. Revisa la venta al volver a ingresar.",
@@ -227,13 +244,17 @@ export function createSalesStore(
       }
     },
     fetchTodaySales: async () => get().fetchSalesByDate(businessDate()),
-    fetchSalesByDate: async (date, page = 0) => {
+    fetchSalesByDate: async (date, page = 0, method = "all") => {
       const { start, end } = dayRange(date);
-      const { data, error, count } = await client
+      if (!["all", "cash", "card", "transfer"].includes(method))
+        throw new Error("Método de pago inválido.");
+      let query = client
         .from("sales")
         .select("*", { count: "exact" })
         .gte("created_at", start)
-        .lt("created_at", end)
+        .lt("created_at", end);
+      if (method !== "all") query = query.eq("payment_method", method);
+      const { data, error, count } = await query
         .order("created_at", { ascending: false })
         .order("id")
         .range(page * 50, page * 50 + 49);

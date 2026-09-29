@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCashRegisterStore } from "../store/cashRegisterStore";
 import { useSalesStore } from "../store/salesStore";
-import { money } from "../lib/domain";
+import { money, parseAmount } from "../lib/domain";
 export default function CashRegister() {
   const store = useCashRegisterStore(),
     pending = useSalesStore((s) => s.pending);
@@ -17,6 +17,10 @@ export default function CashRegister() {
   async function submit(e) {
     e.preventDefault();
     setError("");
+    if (parseAmount(balance) === null) {
+      setError("Ingresa un importe válido, por ejemplo 1,50.");
+      return;
+    }
     const result = store.currentRegister
       ? await store.closeRegister(balance, notes)
       : await store.openRegister(balance, notes);
@@ -87,11 +91,10 @@ export default function CashRegister() {
                 : "Efectivo inicial"}
               <input
                 className="input"
-                type="number"
+                type="text"
                 inputMode="decimal"
-                min="0"
-                max="99999999"
-                step="0.01"
+                maxLength={12}
+                placeholder="0,00"
                 required
                 value={balance}
                 onChange={(e) => setBalance(e.target.value)}

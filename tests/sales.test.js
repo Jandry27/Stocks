@@ -146,3 +146,85 @@ test("valida importes y cantidades no finitos", () => {
   assert.throws(() => integer(1.5));
   assert.equal(cents(1.005), 101);
 });
+
+test("importes con coma y punto son equivalentes; formatos ambiguos se rechazan", () => {
+  for (const value of ["1,50", "1.50", " 1,50 "])
+    assert.equal(cents(value), 150);
+  assert.equal(cents(",50"), 50);
+  for (const value of [
+    " ",
+    "1,2,3",
+    "1.234,56",
+    "1,234.56",
+    "1e2",
+    "0x10",
+    "-1",
+    "1,005",
+    "1,",
+    "NaN",
+  ])
+    assert.throws(() => cents(value), value);
+});
+
+test("efectivo decimal con coma llega normalizado al servidor", async () => {
+  const t = setup();
+  t.store.getState().addToCart({ ...product, price: 1.25 });
+  assert.ok((await t.store.getState().completeSale("cash", "1,50")).success);
+  assert.equal(t.calls[0].args.p_amount_received, 1.5);
+});
+
+test("transferencia conserva referencia y archivo al recuperar un intento incierto", async () => {
+  let attempts = 0;
+  const t = setup(async () =>
+    ++attempts === 1
+      ? { error: { message: "network" } }
+      : { data: { id: "transfer" } },
+  );
+  t.store.getState().addToCart(product);
+  await t.store.getState().completeSale("transfer", null, {
+    reference: " REF-123 ",
+    receiptPath: "user-a/receipt.png",
+  });
+  t.store.getState().reset();
+  t.store.getState().restorePending();
+  assert.ok((await t.store.getState().completeSale()).success);
+  assert.equal(t.calls[0].name, "complete_sale_with_transfer");
+  assert.equal(t.calls[0].args.p_reference, "REF-123");
+  assert.equal(t.calls[0].args.p_receipt_path, "user-a/receipt.png");
+  assert.deepEqual(t.calls[0], t.calls[1]);
+});
+
+test("historial aplica el método de pago antes de paginar", async () => {
+  const filters = [];
+  const query = {
+    select() {
+      return this;
+    },
+    gte() {
+      return this;
+    },
+    lt() {
+      return this;
+    },
+    order() {
+      return this;
+    },
+    eq(...args) {
+      filters.push(args);
+      return this;
+    },
+    range(start, end) {
+      filters.push(["range", start, end]);
+      return Promise.resolve({ data: [], count: 0 });
+    },
+  };
+  const store = createSalesStore(
+    { from: () => query },
+    { getUser: () => "u", getRegister: () => "r" },
+  );
+  await store.getState().fetchSalesByDate("2026-09-29", 1, "transfer");
+  assert.deepEqual(filters, [
+    ["payment_method", "transfer"],
+    ["range", 50, 99],
+  ]);
+});

@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { businessDate, dayRange, money, errorMessage } from "../lib/domain";
 import Modal from "../components/Modal";
 import Receipt from "../components/Receipt";
+import TransferDetails from "../components/TransferDetails";
 export default function SalesHistory() {
   const fetchSales = useSalesStore((s) => s.fetchSalesByDate),
     fetchItems = useSalesStore((s) => s.fetchSaleItems),
@@ -13,7 +14,9 @@ export default function SalesHistory() {
     [page, setPage] = useState(0),
     [rows, setRows] = useState([]),
     [count, setCount] = useState(0),
-    [total, setTotal] = useState(null),
+    [summary, setSummary] = useState(null),
+    [method, setMethod] = useState("all"),
+    [savingTransfer, setSavingTransfer] = useState(false),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [selected, setSelected] = useState(null),
@@ -23,7 +26,7 @@ export default function SalesHistory() {
   useEffect(() => {
     let alive = true;
     Promise.all([
-      fetchSales(date, page),
+      fetchSales(date, page, method),
       supabase.rpc("sales_summary", {
         p_start: dayRange(date).start,
         p_end: dayRange(date).end,
@@ -33,8 +36,8 @@ export default function SalesHistory() {
         if (!alive) return;
         if (summary.error) throw summary.error;
         setRows(result.sales);
-        setCount(result.count);
-        setTotal(summary.data.total);
+        setCount(result.count ?? 0);
+        setSummary(summary.data);
       })
       .catch((e) => {
         if (alive) {
@@ -48,7 +51,7 @@ export default function SalesHistory() {
     return () => {
       alive = false;
     };
-  }, [date, page, fetchSales, retry]);
+  }, [date, page, method, fetchSales, retry]);
   useEffect(() => {
     if (!selected) return;
     let alive = true;
@@ -69,7 +72,7 @@ export default function SalesHistory() {
         <div>
           <p className="eyebrow">Tu negocio / Registro</p>
           <h1>Historial de ventas</h1>
-          <p>Consulta el detalle y vuelve a imprimir un comprobante.</p>
+          <p>Revisa los cobros del día y los comprobantes de tus clientes.</p>
         </div>
       </header>
       <section className="surface">
@@ -85,7 +88,7 @@ export default function SalesHistory() {
                 if (e.target.value) {
                   setLoading(true);
                   setError("");
-                  setTotal(null);
+                  setSummary(null);
                   setDate(e.target.value);
                   setPage(0);
                 }
@@ -94,9 +97,49 @@ export default function SalesHistory() {
           </label>
           <div className="total-line">
             <span>Total del día</span>
-            <strong>{total === null ? "—" : money(total)}</strong>
+            <strong>{summary === null ? "—" : money(summary.total)}</strong>
           </div>
         </div>
+        <div
+          className="daily-payments"
+          aria-label="Totales del día por forma de pago"
+        >
+          {[
+            ["cash", "Efectivo"],
+            ["card", "Tarjeta"],
+            ["transfer", "Transferencia"],
+          ].map(([key, label]) => (
+            <div key={key}>
+              <span>{label}</span>
+              <strong>{summary ? money(summary[key]) : "—"}</strong>
+            </div>
+          ))}
+        </div>
+        <fieldset className="history-filters" disabled={loading}>
+          <legend>Filtrar ventas</legend>
+          {[
+            ["all", "Todas"],
+            ["cash", "Efectivo"],
+            ["card", "Tarjeta"],
+            ["transfer", "Transferencia"],
+          ].map(([key, label]) => (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={method === key}
+              className={method === key ? "selected" : ""}
+              onClick={() => {
+                if (method === key) return;
+                setMethod(key);
+                setPage(0);
+                setLoading(true);
+                setError("");
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
         {error && (
           <p role="alert" className="error-message">
             {error}
@@ -144,12 +187,21 @@ export default function SalesHistory() {
                   }[s.payment_method]
                 }{" "}
                 →
+                {s.payment_method === "transfer" && (
+                  <small>
+                    {s.transfer_receipt_path
+                      ? "Con comprobante"
+                      : "Sin comprobante"}
+                  </small>
+                )}
               </span>
             </button>
           ))
         ) : (
           !error && (
-            <div className="empty-state">No hay ventas para esta fecha.</div>
+            <div className="empty-state">
+              No hay ventas para esta fecha y forma de pago.
+            </div>
           )
         )}
         <div className="pagination">
@@ -179,7 +231,11 @@ export default function SalesHistory() {
         </div>
       </section>
       {selected && (
-        <Modal title="Comprobante de venta" onClose={() => setSelected(null)}>
+        <Modal
+          title="Comprobante de venta"
+          onClose={() => setSelected(null)}
+          busy={savingTransfer}
+        >
           {detailError ? (
             <p role="alert" className="error-message">
               {detailError}
@@ -187,6 +243,19 @@ export default function SalesHistory() {
           ) : items ? (
             <>
               <Receipt sale={{ ...selected, items }} settings={settings} />
+              {selected.payment_method === "transfer" && (
+                <TransferDetails
+                  key={selected.id}
+                  sale={selected}
+                  onBusy={setSavingTransfer}
+                  onSaved={(updated) => {
+                    setSelected(updated);
+                    setRows((all) =>
+                      all.map((row) => (row.id === updated.id ? updated : row)),
+                    );
+                  }}
+                />
+              )}
               <button
                 className="btn btn-primary full"
                 onClick={() => window.print()}
