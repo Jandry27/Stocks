@@ -1,7 +1,9 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Printer, CheckCircle2 } from "lucide-react";
 import Modal from "./Modal";
 import Receipt from "./Receipt";
+import ClienteRecibo from "./ClienteRecibo";
+import { guardarDatosRecibo } from "../lib/clienteRecibo";
 import {
   money,
   cents,
@@ -20,6 +22,12 @@ export default function CheckoutModal({
   processing,
   pending,
 }) {
+  const pagoId = useId();
+  const [agregarRecibo, setAgregarRecibo] = useState(false);
+  const [editandoCliente, setEditandoCliente] = useState(false);
+  const [cliente, setCliente] = useState(null);
+  const [ocupadoCliente, setOcupadoCliente] = useState(false);
+  const [errorRecibo, setErrorRecibo] = useState("");
   const [method, setMethod] = useState(
     pending?.rpc === "complete_sale_mixed"
       ? "mixed"
@@ -73,7 +81,7 @@ export default function CheckoutModal({
     !splitError &&
     ((method !== "cash" && cashPart === 0) ||
       (amount !== null && cents(amount) >= cents(cashPart)));
-  const busy = processing || uploading;
+  const busy = processing || uploading || ocupadoCliente;
   function chooseFile(next) {
     if (uploadedPath) void discardReceipt(uploadedPath);
     setUploadedPath(null);
@@ -86,7 +94,8 @@ export default function CheckoutModal({
   }
   async function confirm(e) {
     e.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || busy || (agregarRecibo && editandoCliente))
+      return;
     submitting.current = true;
     setError("");
     try {
@@ -102,7 +111,21 @@ export default function CheckoutModal({
         payments: parts,
       });
       if (result.success) {
-        setSale(result.sale);
+        let venta = result.sale;
+        if (agregarRecibo && cliente) {
+          setOcupadoCliente(true);
+          try {
+            const clienteRecibo = await guardarDatosRecibo(venta.id, cliente);
+            venta = { ...venta, clienteRecibo };
+          } catch {
+            setErrorRecibo(
+              "La venta se registró. Guarda de nuevo los datos del cliente antes de imprimir.",
+            );
+          } finally {
+            setOcupadoCliente(false);
+          }
+        }
+        setSale(venta);
         if (!hasTransfer && path) void discardReceipt(path);
       } else setError(result.error);
     } catch (error) {
@@ -124,6 +147,22 @@ export default function CheckoutModal({
             <CheckCircle2 /> Venta e inventario registrados
           </div>
           <Receipt sale={sale} settings={settings} />
+          {errorRecibo && (
+            <>
+              <p role="alert" className="error-message">
+                {errorRecibo}
+              </p>
+              <ClienteRecibo
+                ventaId={sale.id}
+                cliente={cliente}
+                onBusy={setOcupadoCliente}
+                onSaved={(clienteRecibo) => {
+                  setSale((actual) => ({ ...actual, clienteRecibo }));
+                  setErrorRecibo("");
+                }}
+              />
+            </>
+          )}
           {sale.transfer_receipt_path && (
             <p className="success-message">
               Comprobante de transferencia guardado. Puedes consultarlo en
@@ -131,131 +170,180 @@ export default function CheckoutModal({
             </p>
           )}
           <div className="form-actions">
-            <button className="btn btn-outline" onClick={() => window.print()}>
+            <button
+              className="btn btn-outline"
+              disabled={Boolean(errorRecibo)}
+              onClick={() => window.print()}
+            >
               <Printer size={18} />
               Imprimir
             </button>
-            <button className="btn btn-primary" onClick={close}>
+            <button className="btn btn-primary" disabled={busy} onClick={close}>
               Nueva venta
             </button>
           </div>
         </>
       ) : (
-        <form onSubmit={confirm}>
-          <div className="checkout-amount">
-            <span>
-              {itemsCount} {itemsCount === 1 ? "unidad" : "unidades"}
-            </span>
-            <strong>{money(total)}</strong>
-            <small>Precio final de los productos</small>
-          </div>
-          {pending && (
-            <p className="notice">
-              Hay una venta pendiente de confirmación. Verificaremos el mismo
-              intento para evitar duplicados.
-            </p>
-          )}
-          <fieldset disabled={busy || Boolean(pending)}>
-            <legend>Método de pago</legend>
-            <div className="payment-options">
-              {[
-                ["cash", "Efectivo"],
-                ["card", "Tarjeta"],
-                ["transfer", "Transferencia"],
-                ["mixed", "Mixto"],
-              ].map(([id, label]) => (
+        <>
+          <form id={pagoId} onSubmit={confirm}>
+            <div className="checkout-amount">
+              <span>
+                {itemsCount} {itemsCount === 1 ? "unidad" : "unidades"}
+              </span>
+              <strong>{money(total)}</strong>
+              <small>Precio final de los productos</small>
+            </div>
+            {pending && (
+              <p className="notice">
+                Hay una venta pendiente de confirmación. Verificaremos el mismo
+                intento para evitar duplicados.
+              </p>
+            )}
+            <fieldset disabled={busy || Boolean(pending)}>
+              <legend>Método de pago</legend>
+              <div className="payment-options">
+                {[
+                  ["cash", "Efectivo"],
+                  ["card", "Tarjeta"],
+                  ["transfer", "Transferencia"],
+                  ["mixed", "Mixto"],
+                ].map(([id, label]) => (
+                  <button
+                    type="button"
+                    key={id}
+                    className={method === id ? "selected" : ""}
+                    aria-pressed={method === id}
+                    onClick={() => setMethod(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {method === "mixed" && (
+                <div className="split-fields">
+                  <p>Distribuye {money(total)} entre las formas de pago.</p>
+                  {["cash", "card", "transfer"].map((key) => (
+                    <label className="field" key={key}>
+                      Parte en {PAYMENT_LABELS[key].toLowerCase()}
+                      <input
+                        className="input"
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        value={split[key]}
+                        onChange={(e) =>
+                          setSplit({ ...split, [key]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+                  {splitError && <p className="muted">{splitError}</p>}
+                </div>
+              )}
+              {(method === "cash" || cashPart > 0) && (
+                <label className="field">
+                  Efectivo recibido
+                  <input
+                    className="input"
+                    type="text"
+                    maxLength={12}
+                    placeholder="0,00"
+                    autoComplete="off"
+                    inputMode="decimal"
+                    value={received}
+                    onChange={(e) => setReceived(e.target.value)}
+                    required
+                  />
+                  <small>Puedes escribir coma o punto: 1,50 o 1.50.</small>
+                  {amount !== null && amount < cashPart && (
+                    <small className="amount-shortfall">
+                      Faltan {money((cents(cashPart) - cents(amount)) / 100)}{" "}
+                      para completar el pago.
+                    </small>
+                  )}
+                  <span>
+                    Cambio:{" "}
+                    {money(
+                      valid && amount !== null
+                        ? (cents(amount) - cents(cashPart)) / 100
+                        : 0,
+                    )}
+                  </span>
+                </label>
+              )}
+              {(method === "cash" || cashPart > 0) && (
                 <button
                   type="button"
-                  key={id}
-                  className={method === id ? "selected" : ""}
-                  aria-pressed={method === id}
-                  onClick={() => setMethod(id)}
+                  className="btn btn-outline exact-amount"
+                  onClick={() =>
+                    setReceived(cashPart.toFixed(2).replace(".", ","))
+                  }
                 >
-                  {label}
+                  Importe exacto
                 </button>
-              ))}
-            </div>
-            {method === "mixed" && (
-              <div className="split-fields">
-                <p>Distribuye {money(total)} entre las formas de pago.</p>
-                {["cash", "card", "transfer"].map((key) => (
-                  <label className="field" key={key}>
-                    Parte en {PAYMENT_LABELS[key].toLowerCase()}
-                    <input
-                      className="input"
-                      inputMode="decimal"
-                      placeholder="0,00"
-                      value={split[key]}
-                      onChange={(e) =>
-                        setSplit({ ...split, [key]: e.target.value })
-                      }
-                    />
-                  </label>
-                ))}
-                {splitError && <p className="muted">{splitError}</p>}
-              </div>
-            )}
-            {(method === "cash" || cashPart > 0) && (
-              <label className="field">
-                Efectivo recibido
-                <input
-                  className="input"
-                  type="text"
-                  maxLength={12}
-                  placeholder="0,00"
-                  autoComplete="off"
-                  inputMode="decimal"
-                  value={received}
-                  onChange={(e) => setReceived(e.target.value)}
-                  required
+              )}
+              {hasTransfer && (
+                <TransferFields
+                  reference={reference}
+                  onReference={setReference}
+                  file={file}
+                  onFile={chooseFile}
+                  onError={setError}
+                  stored={Boolean(uploadedPath)}
                 />
-                <small>Puedes escribir coma o punto: 1,50 o 1.50.</small>
-                {amount !== null && amount < cashPart && (
-                  <small className="amount-shortfall">
-                    Faltan {money((cents(cashPart) - cents(amount)) / 100)} para
-                    completar el pago.
-                  </small>
-                )}
-                <span>
-                  Cambio:{" "}
-                  {money(
-                    valid && amount !== null
-                      ? (cents(amount) - cents(cashPart)) / 100
-                      : 0,
-                  )}
-                </span>
-              </label>
+              )}
+            </fieldset>
+            {error && (
+              <p className="error-message" role="alert">
+                {error}
+              </p>
             )}
-            {(method === "cash" || cashPart > 0) && (
-              <button
-                type="button"
-                className="btn btn-outline exact-amount"
-                onClick={() =>
-                  setReceived(cashPart.toFixed(2).replace(".", ","))
-                }
-              >
-                Importe exacto
-              </button>
-            )}
-            {hasTransfer && (
-              <TransferFields
-                reference={reference}
-                onReference={setReference}
-                file={file}
-                onFile={chooseFile}
-                onError={setError}
-                stored={Boolean(uploadedPath)}
-              />
-            )}
-          </fieldset>
-          {error && (
-            <p className="error-message" role="alert">
-              {error}
-            </p>
-          )}
+          </form>
+          <div className="field">
+            {agregarRecibo &&
+              (editandoCliente ? (
+                <ClienteRecibo
+                  cliente={cliente}
+                  onBusy={setOcupadoCliente}
+                  onSaved={(datos) => {
+                    setCliente(datos);
+                    setEditandoCliente(false);
+                  }}
+                />
+              ) : (
+                <>
+                  <p>
+                    Recibo para <strong>{cliente.nombre}</strong> ·{" "}
+                    {cliente.identificacion}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={busy}
+                    onClick={() => setEditandoCliente(true)}
+                  >
+                    Editar datos del cliente
+                  </button>
+                </>
+              ))}
+            <button
+              type="button"
+              className="btn btn-outline"
+              disabled={busy}
+              onClick={() => {
+                setAgregarRecibo(!agregarRecibo);
+                setEditandoCliente(!agregarRecibo);
+              }}
+            >
+              {agregarRecibo ? "Quitar datos del recibo" : "Agregar recibo"}
+            </button>
+          </div>
           <button
+            type="submit"
+            form={pagoId}
             className="btn btn-primary full"
-            disabled={busy || (!pending && !valid)}
+            disabled={
+              busy || (!pending && !valid) || (agregarRecibo && editandoCliente)
+            }
           >
             {uploading
               ? "Guardando…"
@@ -265,7 +353,7 @@ export default function CheckoutModal({
                   ? "Verificar venta pendiente"
                   : "Confirmar pago"}
           </button>
-        </form>
+        </>
       )}
     </Modal>
   );

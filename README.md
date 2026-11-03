@@ -12,7 +12,7 @@ Aplicación web para ventas por código de barras, control de inventario y turno
 
 ## Base de datos
 
-Las migraciones están en `supabase/migrations`. La instalación actual está vinculada al proyecto Tiendas; el vínculo de CLI no se versiona. Antes de replicar para un cliente, vincular explícitamente SU proyecto, verificar `supabase projects list`, ejecutar `supabase db push --dry-run` y después aplicar las migraciones. No copiar la `.env` de otra tienda.
+Las migraciones están en `supabase/migrations`. Desde el 2 de noviembre de 2026, la instalación actual utiliza el proyecto Tienda (`vowxylygqxaqklupxtxz`), creado sin copiar los datos de Tiendas. El vínculo de CLI no se versiona. Antes de replicar para un cliente, vincular explícitamente SU proyecto, verificar `supabase projects list`, ejecutar `supabase db push --dry-run` y después aplicar las migraciones. No copiar la `.env` de otra tienda. Ver `docs/CAMBIO_SUPABASE.md`.
 
 Crear al primer propietario desde Authentication en Supabase. Las altas nuevas reciben perfil de cajero deshabilitado. Habilitar solamente al usuario autorizado desde el SQL Editor con su UUID verificado:
 
@@ -52,6 +52,6 @@ Roles: `owner`, `admin`, `superadmin` gestionan catálogo, compras, correcciones
 - `tests/db-bootstrap.sql`: exclusivamente para PostgreSQL local vacío; simula el esquema de autenticación.
 - `tests/database.sql`: pruebas de funciones y permisos dentro de una transacción revertida, sobre la base local.
 - `node tests/concurrency.mjs`: exclusivamente PostgreSQL local en `127.0.0.1:55439`; dos cajas compiten por la última unidad.
-- `supabase db query --linked --file tests/remote-smoke.sql`: prueba con reversión explícita en Tiendas. Usa un propietario existente; no debe ejecutarse sin verificar el proyecto vinculado. Puede avanzar secuencias aunque los registros se reviertan.
+- `supabase db query --linked --file tests/remote-smoke.sql`: prueba con reversión explícita en el proyecto vinculado. Usa un propietario existente; no debe ejecutarse sin verificar el proyecto. Puede avanzar secuencias aunque los registros se reviertan.
 
 La cámara física, la impresora del cliente, la restauración desde respaldos y el acceso real de cada cajero deben validarse durante el piloto. No se han publicado archivos a un hosting en esta entrega.

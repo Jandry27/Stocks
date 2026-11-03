@@ -11,6 +11,7 @@ import {
 } from "../lib/domain";
 import Modal from "../components/Modal";
 import Receipt from "../components/Receipt";
+import ClienteRecibo from "../components/ClienteRecibo";
 import SaleCorrections from "../components/SaleCorrections";
 import TransferDetails from "../components/TransferDetails";
 export default function SalesHistory() {
@@ -23,6 +24,7 @@ export default function SalesHistory() {
     [summary, setSummary] = useState(null),
     [method, setMethod] = useState("all"),
     [savingTransfer, setSavingTransfer] = useState(false),
+    [guardandoCliente, setGuardandoCliente] = useState(false),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [selected, setSelected] = useState(null),
@@ -63,10 +65,18 @@ export default function SalesHistory() {
   useEffect(() => {
     if (!selectedId) return;
     let alive = true;
-    supabase
-      .rpc("sale_details", { p_sale_id: selectedId })
-      .then(({ data, error }) => {
-        if (error) throw error;
+    Promise.all([
+      supabase.rpc("sale_details", { p_sale_id: selectedId }),
+      supabase
+        .from("datos_recibo_venta")
+        .select("*")
+        .eq("venta_id", selectedId)
+        .maybeSingle(),
+    ])
+      .then(([detalle, recibo]) => {
+        if (detalle.error) throw detalle.error;
+        if (recibo.error) throw recibo.error;
+        const data = { ...detalle.data, clienteRecibo: recibo.data };
         if (alive) {
           setItems(data.items);
           setSelected(data);
@@ -260,7 +270,7 @@ export default function SalesHistory() {
         <Modal
           title="Comprobante de venta"
           onClose={() => setSelected(null)}
-          busy={savingTransfer}
+          busy={savingTransfer || guardandoCliente}
         >
           {detailError ? (
             <p role="alert" className="error-message">
@@ -269,6 +279,15 @@ export default function SalesHistory() {
           ) : items ? (
             <>
               <Receipt sale={{ ...selected, items }} settings={settings} />
+              <ClienteRecibo
+                key={selected.id}
+                ventaId={selected.id}
+                cliente={selected.clienteRecibo}
+                onBusy={setGuardandoCliente}
+                onSaved={(clienteRecibo) =>
+                  setSelected((actual) => ({ ...actual, clienteRecibo }))
+                }
+              />
               {(selected.payment_method === "transfer" ||
                 selected.payments?.some((p) => p.method === "transfer")) && (
                 <TransferDetails
@@ -293,9 +312,10 @@ export default function SalesHistory() {
               />
               <button
                 className="btn btn-primary full"
+                disabled={guardandoCliente}
                 onClick={() => window.print()}
               >
-                Imprimir comprobante
+                Imprimir recibo
               </button>
             </>
           ) : (
